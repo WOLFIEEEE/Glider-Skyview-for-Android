@@ -15,14 +15,16 @@ that use Android's accessibility features to act on their own, which is exactly 
 You install it from this repository's releases instead.
 
 **[Download Glider (APK)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest/download/glider.apk)** · Android 11 or later ·
-[all versions](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases) · [how to install](#install)
+[all versions](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases) · [what's new](CHANGELOG.md) · [how to install](#install)
 
 | | | | |
 |:-:|:-:|:-:|:-:|
-| <img src="docs/screenshots/home.png" width="200" alt="Home: a task box, suggestions and recent tasks"> | <img src="docs/screenshots/listening.png" width="200" alt="The listening screen: a glowing circle that follows your voice"> | <img src="docs/screenshots/working.png" width="200" alt="The working pill at the top of the screen, with Stop"> | <img src="docs/screenshots/confirm.png" width="200" alt="A confirmation sheet before Glider opens the dialer"> |
+| <img src="docs/screenshots/home.png" width="200" alt="Home: a task box, suggestions and recent tasks"> | <img src="docs/screenshots/listening.png" width="200" alt="The listening screen: a glowing circle that follows your voice"> | <img src="docs/screenshots/working.png" width="200" alt="The working pill at the top of the screen, with Stop"> | <img src="docs/screenshots/confirm.png" width="200" alt="A confirmation sheet: Call Rahul Sharma?"> |
 | Say or type a task | It listens | It works, you can stop it | It asks before risky steps |
 | <img src="docs/screenshots/question.png" width="200" alt="Glider asking which search term to use"> | <img src="docs/screenshots/steps.png" width="200" alt="Every step of a task in plain words"> | <img src="docs/screenshots/settings-safety.png" width="200" alt="Safety settings: asks for messages and calls, what is always asked, what is never done"> | <img src="docs/screenshots/voice-and-shortcuts.png" width="200" alt="Voice and shortcut settings"> |
 | It asks when unclear | Every step, in plain words | Your safety choices | Its voice and shortcuts |
+| <img src="docs/screenshots/your-people.png" width="200" alt="Big Call and Video buttons for your people on the home screen"> | <img src="docs/screenshots/people-and-calls.png" width="200" alt="People and calls: contacts, phone or WhatsApp calls, messages"> | <img src="docs/screenshots/phrasebook.png" width="200" alt="Phrasebook: a Marwari sentence understood as Play bhajans on YouTube"> | <img src="docs/screenshots/hey-glider.png" width="200" alt="Hey Glider: listen for its name on the phone"> |
+| Big buttons for your people | Calls your way | Learns how she speaks | “Hey Glider” |
 
 More in [docs/screenshots](docs/screenshots), including first run and a tablet.
 
@@ -52,6 +54,10 @@ More in [docs/screenshots](docs/screenshots), including first run and a tablet.
 * **"Hey Glider" (optional).** Start Glider by saying its name, listened for on the phone only.
 * **Made for the whole family.** Big Call and Video buttons for your people, patient listening for
   slow speakers, and a family PIN that keeps the settings as a helper left them.
+* **Learns how someone speaks.** A phrasebook of their own requests and words (with a Marwari
+  starter list) that Glider runs exactly, and that grows as they use it.
+* **Phone controls in under a second.** Volume, torch, brightness, the time and the date, without
+  the AI and without internet.
 * **You stay in control.** Tap **Stop**, press **Volume Down twice**, or just touch the screen.
 * **Private by design.** Nothing is sent when no task runs. Password fields are never read.
   No analytics, no tracking.
@@ -89,6 +95,25 @@ Requires Android 11 or later on a 64-bit phone (almost every phone since 2019).
 
 On phones with Android 17.2's **Advanced Protection** mode turned on, Android blocks apps like
 Glider from the accessibility features it needs.
+
+### If Play Protect blocks the install
+
+In India and some other countries, Google Play Protect blocks installing any app that uses an
+accessibility service when the APK comes from a browser, file manager or messaging app, with no
+"install anyway" button. It is not a problem with the APK. Two ways to install it on your phone:
+
+* **From a computer with adb** (Play Protect stays on): on the phone, tap **Build number** 7 times
+  in Settings › About phone, turn on **Developer options › USB debugging**, connect it by USB and
+  allow the computer. Then, with the APK downloaded on the computer:
+  ```
+  adb install glider.apk
+  ```
+* **On the phone only:** Play Store › your picture › **Play Protect** › ⚙ › turn off **Scan apps with
+  Play Protect**, install the APK, then **turn the scan back on** straight away. Glider stays
+  installed.
+
+From 2027, Google also requires apps installed outside the Play Store to come from developers
+registered with it, or to be installed with adb or Android's slower "advanced flow".
 
 ## Set up a model
 
@@ -386,7 +411,8 @@ Releases are signed with a key that never enters the repository.
 
 * **Locally:** `app/build.gradle.kts` reads `~/.glider-signing/keystore.properties` (or the file
   that `GLIDER_SIGNING_PROPERTIES` names) with `storeFile`, `storePassword`, `keyAlias` and
-  `keyPassword`. `./gradlew :app:assembleRelease` then builds a signed, shrunk APK (about 2.5 MB).
+  `keyPassword`. `./gradlew :app:assembleRelease` then builds a signed, shrunk APK (about 18 MB,
+  most of it the on-phone engines for Gemma and "Hey Glider").
   Without a key it stops with instructions. Keep
   `app/build/outputs/mapping/release/mapping.txt` for each published version.
 * **On GitHub:** [`release.yml`](.github/workflows/release.yml) publishes a release when you push
@@ -395,7 +421,9 @@ Releases are signed with a key that never enters the repository.
   version (`0.2.0` → 200; Android only installs higher codes), checks that the APK carries the
   release certificate and the right version, and publishes `glider-<version>.apk`, its `.sha256`
   and `glider.apk`, so `releases/latest/download/glider.apk` always gets the newest version. It
-  refuses a version that is already released.
+  refuses a version that is already released. The release notes start with that version's
+  section of [CHANGELOG.md](CHANGELOG.md) ("## 0.2.0 — date"), so add one before tagging. It
+  checks the signing secrets first and names the one to fix if a paste went wrong.
 * **One-time setup:** add four repository secrets under **Settings › Secrets and variables ›
   Actions**: `GLIDER_KEYSTORE_BASE64` (the keystore file as base64), `GLIDER_KEYSTORE_PASSWORD`,
   `GLIDER_KEY_ALIAS` (`glider`) and `GLIDER_KEY_PASSWORD`; the values are in
@@ -410,14 +438,22 @@ Releases are signed with a key that never enters the repository.
 
 Verified on an Android 11 emulator, on small, normal and tablet screen sizes, in landscape and
 with large text: first run, a question answered by typing, Glider's voice starting, every
-shortcut (hold and double-press Volume Up,
-the accessibility shortcut and button, the assistant gesture) and the listening screen up to
-speech recognition, the bubble and prompt, reading the screen, opening
-apps, tapping, typing, scrolling, going back, the confirmation sheet, the done check, task history,
-and stopping with Stop and by touch, in debug and shrunk release builds. Not yet verified: real model and Jev calls, voice, Volume Down, and many real phones.
+shortcut (hold and double-press Volume Up, the accessibility shortcut and button, the assistant
+gesture) and the listening screen up to speech recognition, the bubble and prompt, reading the
+screen, opening apps, tapping, typing, scrolling, going back, the confirmation sheet, the done
+check, task history, and stopping with Stop and by touch, in debug and shrunk release builds.
+Also verified there: phone calls to contacts by name and nickname (with the call ask), the
+allowed-apps limit, hiding the bubble, the phrasebook (starter list, editing, teaching, matching),
+phone controls (volume, torch) and the time, the "Hey Glider" model download, listening service
+and its pause with the screen off, and Gemma 4 E2B loading and answering on the processor.
 
-Next: measuring accuracy on a fixed set of phone tasks per model; translated app names; a
-real-time voice-and-screen mode; a private mode that reads one app only.
+Not yet verified: real model and Jev calls, speech in a real voice (the phrasebook's guesses and
+"did you mean", "Hey Glider" waking), WhatsApp calls and messages, brightness, Volume Down, and
+many real phones.
+
+Next: measuring accuracy on a fixed set of phone tasks per model; a scam guard for one-time
+codes and money requests; offering to call a helper when Glider gets stuck; daily routines and
+reminders; translated app names; a private mode that reads one app only.
 
 ## License
 

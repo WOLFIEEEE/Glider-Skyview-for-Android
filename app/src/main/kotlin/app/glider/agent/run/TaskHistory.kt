@@ -1,5 +1,7 @@
 package app.glider.agent.run
 
+import app.glider.core.commands.DeviceAction
+import app.glider.core.commands.CallVia
 import android.content.Context
 import app.glider.core.commands.Command
 import app.glider.core.commands.CommandParser
@@ -179,6 +181,20 @@ object StepWords {
                 GlobalAction.QUICK_SETTINGS -> Triple(StepKind.NAV, "Opened quick settings", "Couldn’t open quick settings")
             }
             is Command.Open -> openWhat(cmd.target).let { Triple(StepKind.OPEN, "Opened $it", "Couldn’t open $it") }
+            is Command.Call -> {
+                val who = cmd.contact?.name ?: cmd.name
+                val how = if (cmd.video) "Video called" else "Called"
+                Triple(StepKind.OPEN, "$how $who" + if (cmd.video || cmd.via == CallVia.WHATSAPP) " on WhatsApp" else "", "Couldn’t call $who")
+            }
+            is Command.Message -> (cmd.contact?.name ?: cmd.name).let { Triple(StepKind.TYPE, "Wrote to $it: “${cmd.text.take(50)}”", "Couldn’t write to $it") }
+            is Command.Device -> when (cmd.action) {
+                DeviceAction.VOLUME_UP -> Triple(StepKind.TAP, "Turned the volume up", "Couldn’t turn the volume up")
+                DeviceAction.VOLUME_DOWN -> Triple(StepKind.TAP, "Turned the volume down", "Couldn’t turn the volume down")
+                DeviceAction.TORCH_ON -> Triple(StepKind.TAP, "Turned on the torch", "Couldn’t turn on the torch")
+                DeviceAction.TORCH_OFF -> Triple(StepKind.TAP, "Turned off the torch", "Couldn’t turn off the torch")
+                DeviceAction.BRIGHTER -> Triple(StepKind.TAP, "Made the screen brighter", "Couldn’t change the brightness")
+                DeviceAction.DIMMER -> Triple(StepKind.TAP, "Made the screen dimmer", "Couldn’t change the brightness")
+            }
             else -> Triple(StepKind.TAP, line.take(60), "Couldn’t do: ${line.take(60)}")
         }
         return if (ok) Step(kind, done, "", ms) else Step(StepKind.FAIL, failed, plainReason(detail), ms)

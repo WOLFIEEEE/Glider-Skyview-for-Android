@@ -182,6 +182,8 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk out/glider.apk
           (cd out && sha256sum "glider-$VERSION.apk" > "glider-$VERSION.apk.sha256")
           SUM=$(cut -d' ' -f1 "out/glider-$VERSION.apk.sha256")
+          # What is new in this version: its section of CHANGELOG.md, up to the next version.
+          awk -v v="$VERSION" '$0 ~ "^## "v"( |$)" {on=1; next} on && /^## / {exit} on {print}' CHANGELOG.md > changes.md || true
           cat > notes.md <<NOTES
           ## Install
 
@@ -189,6 +191,10 @@ jobs:
           2. Allow your browser or file manager to install apps when Android asks.
           3. Open Glider and follow the three first-run steps. On Android 13 and later, if Android
              says the accessibility setting is restricted: App info › ⋮ › Allow restricted settings.
+
+          If Google Play Protect blocks the install (it does for apps with an accessibility service in
+          some countries, India included), see
+          https://github.com/$GITHUB_REPOSITORY#if-play-protect-blocks-the-install
 
           The newest version is always at
           https://github.com/$GITHUB_REPOSITORY/releases/latest/download/glider.apk
@@ -202,10 +208,11 @@ jobs:
           and [Obtainium](https://github.com/ImranR98/Obtainium) can keep Glider updated from this page.
 
           NOTES
+          { if [ -s changes.md ]; then echo "## What's new"; echo; cat changes.md; echo; fi; cat notes.md; } > release-notes.md
           if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TARGET=(--target "$GITHUB_SHA"); else TARGET=(); fi
           gh release create "$TAG" "${TARGET[@]}" \
             "out/glider-$VERSION.apk" "out/glider-$VERSION.apk.sha256" out/glider.apk \
-            --title "Glider $VERSION" --notes-file notes.md --generate-notes --latest
+            --title "Glider $VERSION" --notes-file release-notes.md --generate-notes --latest
 
       - name: Keep the R8 mapping (decodes crash reports from this version)
         uses: actions/upload-artifact@v4
