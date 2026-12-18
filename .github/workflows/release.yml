@@ -1,6 +1,15 @@
-# Builds a signed release APK when you push a tag like v0.2.0, and attaches it to a GitHub release.
+# Builds a signed release APK and publishes it as a GitHub release.
+#
+# Start it either way:
+#   - push a tag like v0.2.0 (git tag v0.2.0 && git push origin v0.2.0), or
+#   - Actions > release > Run workflow, and type the version (0.2.0); the tag is created for you.
+#
+# Each release gets glider-<version>.apk, its .sha256, and glider.apk, so this link always
+# downloads the newest version:
+#   https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk
+#
 # Needs four repository secrets (Settings > Secrets and variables > Actions):
-#   GLIDER_KEYSTORE_BASE64   the release keystore, base64-encoded
+#   GLIDER_KEYSTORE_BASE64   the release keystore file, base64-encoded
 #   GLIDER_KEYSTORE_PASSWORD
 #   GLIDER_KEY_ALIAS         glider
 #   GLIDER_KEY_PASSWORD
@@ -9,30 +18,83 @@ name: release
 on:
   push:
     tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, like 0.2.0 (creates the tag v0.2.0)"
+        required: true
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # The release key's certificate (also in the README). A build signed with any other key fails.
+  EXPECTED_CERT_SHA256: 459f882e481f5dc803b45419a2f587545e88356b0452184f4e75d6a84cb8545c
+  BUILD_TOOLS: "37.0.0"
 
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
+      - name: Version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::The version must look like 0.2.0 (got \"$VERSION\")."
+            exit 1
+          fi
+          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          # Android installs an update only when its version code is higher.
+          echo "VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
+
+      - name: Check the signing secrets
+        env:
+          GLIDER_KEYSTORE_BASE64: ${{ secrets.GLIDER_KEYSTORE_BASE64 }}
+          GLIDER_KEYSTORE_PASSWORD: ${{ secrets.GLIDER_KEYSTORE_PASSWORD }}
+          GLIDER_KEY_ALIAS: ${{ secrets.GLIDER_KEY_ALIAS }}
+          GLIDER_KEY_PASSWORD: ${{ secrets.GLIDER_KEY_PASSWORD }}
+        run: |
+          missing=""
+          for name in GLIDER_KEYSTORE_BASE64 GLIDER_KEYSTORE_PASSWORD GLIDER_KEY_ALIAS GLIDER_KEY_PASSWORD; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing. Add them under Settings > Secrets and variables > Actions (README, Releasing)."
+            exit 1
+          fi
+
       - uses: actions/checkout@v4
+
+      - name: The release does not exist yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Use a higher version."
+            exit 1
+          fi
 
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Android SDK platform 37
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
+      - uses: gradle/actions/setup-gradle@v4
 
-      - name: Version from the tag
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          echo "VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
+      - name: Android SDK platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;$BUILD_TOOLS" > /dev/null
 
       - name: Keystore
         env:
@@ -53,14 +115,53 @@ jobs:
         if: always()
         run: rm -f "$RUNNER_TEMP/glider-release.jks"
 
+      - name: Check the signature and the version
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          TOOLS="$ANDROID_HOME/build-tools/$BUILD_TOOLS"
+          CERT=$("$TOOLS/apksigner" verify --print-certs "$APK" | grep -m1 'certificate SHA-256 digest' | awk '{print $NF}')
+          if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::The APK is signed with an unexpected certificate ($CERT)."
+            exit 1
+          fi
+          BADGING=$("$TOOLS/aapt2" dump badging "$APK" | head -1)
+          echo "$BADGING"
+          echo "$BADGING" | grep -q "versionName='$VERSION'" || { echo "::error::Wrong versionName in the APK."; exit 1; }
+          echo "$BADGING" | grep -q "versionCode='$VERSION_CODE'" || { echo "::error::Wrong versionCode in the APK."; exit 1; }
+
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "glider-$VERSION.apk"
-          sha256sum "glider-$VERSION.apk" > "glider-$VERSION.apk.sha256"
-          gh release create "$GITHUB_REF_NAME" "glider-$VERSION.apk" "glider-$VERSION.apk.sha256" \
-            --title "Glider $VERSION" --generate-notes
+          mkdir -p out
+          cp app/build/outputs/apk/release/app-release.apk "out/glider-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk out/glider.apk
+          (cd out && sha256sum "glider-$VERSION.apk" > "glider-$VERSION.apk.sha256")
+          SUM=$(cut -d' ' -f1 "out/glider-$VERSION.apk.sha256")
+          cat > notes.md <<NOTES
+          ## Install
+
+          1. Download **glider-$VERSION.apk** below (Android 11 or later) and open it.
+          2. Allow your browser or file manager to install apps when Android asks.
+          3. Open Glider and follow the three first-run steps. On Android 13 and later, if Android
+             says the accessibility setting is restricted: App info › ⋮ › Allow restricted settings.
+
+          The newest version is always at
+          https://github.com/$GITHUB_REPOSITORY/releases/latest/download/glider.apk
+
+          ## Check that it is genuine
+
+          - APK SHA-256: \`$SUM\`
+          - Signing certificate SHA-256: \`$EXPECTED_CERT_SHA256\`
+
+          [AppVerifier](https://github.com/soupslurpr/AppVerifier) can compare the certificate for you,
+          and [Obtainium](https://github.com/ImranR98/Obtainium) can keep Glider updated from this page.
+
+          NOTES
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TARGET=(--target "$GITHUB_SHA"); else TARGET=(); fi
+          gh release create "$TAG" "${TARGET[@]}" \
+            "out/glider-$VERSION.apk" "out/glider-$VERSION.apk.sha256" out/glider.apk \
+            --title "Glider $VERSION" --notes-file notes.md --generate-notes --latest
 
       - name: Keep the R8 mapping (decodes crash reports from this version)
         uses: actions/upload-artifact@v4

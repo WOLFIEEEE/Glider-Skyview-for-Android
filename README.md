@@ -1,6 +1,7 @@
 # Glider
 
 [![ci](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml/badge.svg)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/WOLFIEEEE/Glider---Skyview-for-Android?label=download)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Tell your Android phone what to do.** Glider looks at the screen and taps, types and scrolls
@@ -12,6 +13,9 @@ for you, using the AI model you choose with your own API key.
 Glider is open source (Apache 2.0) and is **not on Google Play**: Play's rules do not allow apps
 that use Android's accessibility features to act on their own, which is exactly what Glider does.
 You install it from this repository's releases instead.
+
+**[Download Glider (APK)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk)** · Android 11 or later ·
+[all versions](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases) · [how to install](#install)
 
 | | | | |
 |:-:|:-:|:-:|:-:|
@@ -56,8 +60,8 @@ safety gate before it runs. The design, inspired by the open-source desktop agen
 
 Requires Android 11 or later.
 
-1. Download `glider-<version>.apk` from this repository's **Releases** page. (Until the first
-   release is published, [build it from source](#build-from-source).)
+1. Download **[glider.apk](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk)** (always the newest
+   version), or a specific `glider-<version>.apk` from the [Releases](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases) page.
 2. Optional, recommended: check that it is the real APK. The `.sha256` file next to it has its
    checksum, and the signing certificate's SHA-256 is:
    ```
@@ -228,10 +232,17 @@ Releases are signed with a key that never enters the repository.
   `keyPassword`. `./gradlew :app:assembleRelease` then builds a signed, shrunk APK (about 2.5 MB).
   Without a key it stops with instructions. Keep
   `app/build/outputs/mapping/release/mapping.txt` for each published version.
-* **On GitHub:** pushing a tag like `v0.2.0` runs [`release.yml`](.github/workflows/release.yml):
-  tests, a signed APK whose version code comes from the tag, a `.sha256` file and a GitHub
-  release. It needs four repository secrets: `GLIDER_KEYSTORE_BASE64` (the keystore file as
-  base64), `GLIDER_KEYSTORE_PASSWORD`, `GLIDER_KEY_ALIAS` and `GLIDER_KEY_PASSWORD`. In PowerShell:
+* **On GitHub:** [`release.yml`](.github/workflows/release.yml) publishes a release when you push
+  a tag like `v0.2.0`, or when you run it from **Actions › release › Run workflow** with a version
+  (it creates the tag). It runs the tests, builds the signed APK with a version code from the
+  version (`0.2.0` → 200; Android only installs higher codes), checks that the APK carries the
+  release certificate and the right version, and publishes `glider-<version>.apk`, its `.sha256`
+  and `glider.apk`, so `releases/latest/download/glider.apk` always gets the newest version. It
+  refuses a version that is already released.
+* **One-time setup:** add four repository secrets under **Settings › Secrets and variables ›
+  Actions**: `GLIDER_KEYSTORE_BASE64` (the keystore file as base64), `GLIDER_KEYSTORE_PASSWORD`,
+  `GLIDER_KEY_ALIAS` (`glider`) and `GLIDER_KEY_PASSWORD`; the values are in
+  `~/.glider-signing/keystore.properties`. To copy the keystore as base64 in PowerShell:
   ```
   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.glider-signing\glider-release.jks")) | Set-Clipboard
   ```
