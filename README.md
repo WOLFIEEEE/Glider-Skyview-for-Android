@@ -206,6 +206,28 @@ Hindi with familiar Marwari words, spoken by a Hindi voice. Marwari requests lik
 understood as respect. Turning on **Wait longer when I pause** and adding **Names you use** (बीनणी,
 बाईसा, बेटा) help most.
 
+### Phrasebook: teach Glider how someone speaks
+
+Settings › **Phrasebook** lets a family member teach Glider one person's way of speaking, in any
+language (choosing Marwari adds a Marwari starter list of 87 words and 23 everyday requests).
+
+* **Her requests**: tap **Add a request**, then **Record her** saying it the way she always does.
+  Glider keeps what the phone's recognizer wrote down from her voice (never the sound), so it
+  learns her accent and the recognizer's mistakes too. Record two or three ways she says it, then
+  write what she means, the way you would ask Glider ("Call beta", "Play bhajans on YouTube").
+  When she says it again, Glider runs exactly that, without the AI guessing, and still asks before
+  calls and messages.
+* **Her words**: "कोनी" = नहीं, "छोरो" = बेटा, "बीनणी" = बहू. They help the AI read everything
+  else she says, and quick requests use them too ("छोरो ने फोन लगा दयो" calls beta).
+* **Try a sentence**: say or type something she would say and see how Glider will understand it.
+* **Check the starter list**: entries marked *Check* come from Glider's list; Marwari differs
+  from town to town, so fix or delete what she says differently. Saving an entry marks it checked.
+* **Share as text / Import**: keep a copy, or set it up on your phone and import it on hers.
+
+Matching is forgiving: the recognizer may write "भजन सुना दियो" for "भजन सुणा दयो", or split a
+word in two, and it still matches; a sentence that is not close enough to a saved request goes to
+the AI, with her relevant words attached.
+
 ## For families and older users
 
 Glider can be set up by a son, daughter or carer for someone who finds phones hard.
@@ -257,6 +279,7 @@ special low-power chip that only built-in assistants may use.
 | Nobody (On this phone model) | your tasks and screens stay on the phone | always, with that model |
 | The model you chose | the names of up to three contacts that fit a name you said, so it can ask which one | only when a call or message fits several people |
 | Nobody (contacts) | your contacts are read on the phone to find who you mean; no copy is kept | only for a call or message by name |
+| The model you chose | phrasebook entries that fit the task (her words and requests, as text) | while a task runs, if you made a phrasebook |
 | alphacephei.com | a request for the "Hey Glider" speech model; nothing about you | only when you download it |
 | Nobody ("Hey Glider") | listening for the name happens on the phone; nothing is recorded or sent | while "Hey Glider" is on |
 | Nobody (kept on your phone) | your last 30 tasks and their steps | until you clear them or uninstall |

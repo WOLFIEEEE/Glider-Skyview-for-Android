@@ -102,6 +102,14 @@ fun SettingsScreen(
                         GliderIcons.Mic, onShortcuts,
                     )
                     ListRow(
+                        "Phrasebook",
+                        settings.phrases.let { b ->
+                            if (b.isEmpty()) "Teach Glider how someone speaks"
+                            else "${b.count { it.kind == app.glider.core.phrases.Phrase.Kind.REQUEST }} requests · ${b.count { it.kind == app.glider.core.phrases.Phrase.Kind.WORD }} words"
+                        },
+                        GliderIcons.Message, { onOpen(Route.Phrasebook) },
+                    )
+                    ListRow(
                         "“Hey ${settings.wakeName}”",
                         if (settings.wakeWordOn) "On: listens for its name, on this phone only" else "Off: start Glider by saying its name",
                         GliderIcons.Speaker, { onOpen(Route.Wake) },

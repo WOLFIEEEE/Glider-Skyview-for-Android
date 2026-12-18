@@ -199,6 +199,7 @@ object AgentController {
             replyLanguage = SpokenLanguage.of(settings.speechLanguage)?.english,
             callVia = settings.callVia,
             messageVia = settings.messageVia,
+            phrases = settings.phrases,
         )
         job = scope.launch {
             service.overlay.showRun(task)
@@ -279,6 +280,12 @@ object AgentController {
                 }
             }
             is AgentEvent.FirstText -> note("  first words after ${e.ms} ms")
+            is AgentEvent.Understood -> {
+                note("  phrasebook: \"${e.said}\" means \"${e.meaning}\"")
+                step(StepKind.SAY, "Understood from the phrasebook", "“${e.said}” → ${e.meaning}")
+                overlay?.status("Understood: ${e.meaning.take(40)}", s.step + 1)
+                GliderApp.settings.recordPhraseUse(e.said, e.meaning)
+            }
             is AgentEvent.Acted -> {
                 val line = StepWords.redact(e.line, e.target)
                 note("  ${if (e.ok) "ok" else "failed"}: $line" + (if (e.detail.isNotEmpty()) " (${e.detail})" else "") + " ${e.ms} ms")

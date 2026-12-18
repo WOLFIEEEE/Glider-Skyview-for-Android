@@ -1,5 +1,7 @@
 package app.glider.core.agent
 
+import app.glider.core.phrases.Phrasebook
+import app.glider.core.phrases.Phrase
 import app.glider.core.people.ContactMatcher
 import app.glider.core.commands.Contact
 import app.glider.core.commands.MessageVia
@@ -70,6 +72,9 @@ sealed interface Outcome {
 
 sealed interface AgentEvent {
     data class Status(val text: String) : AgentEvent
+
+    /** The task was one of the person's phrasebook requests: [said] means [meaning]. */
+    data class Understood(val said: String, val meaning: String) : AgentEvent
     data class Observed(val turn: Int, val ms: Long, val app: String, val elements: Int, val secure: Boolean) : AgentEvent
     /** The text sent with this turn's screenshot. */
     data class Planning(val turn: Int, val context: String, val imageBytes: Int) : AgentEvent
@@ -125,6 +130,8 @@ data class PlannerConfig(
     val callVia: CallVia = CallVia.PHONE,
     /** null: the model picks the app (usually the one the user names). */
     val messageVia: MessageVia? = null,
+    /** The person's phrasebook: their requests and words, written by their family. */
+    val phrases: List<Phrase> = emptyList(),
 )
 
 /**
@@ -153,6 +160,9 @@ class Planner(
     private val history = mutableListOf<String>()
     private val notes = mutableListOf<String>()
     private var actedInTask = 0
+
+    /** What the user actually said, when a phrasebook request turned it into a task. */
+    private var said: String? = null
     private var earlyDoneSentBack = false
 
     /** The user's answers to Glider's questions, trusted like the task. */
@@ -174,9 +184,20 @@ class Planner(
     private suspend fun runInner(task: String): Outcome {
         if (task.isEmpty()) return Outcome.Stopped("Nothing to do.")
         if (ContentFilter.isAdult(task)) return Outcome.Stopped(ContentFilter.REFUSAL)
-        scope = TaskScope.of(task)
+        // A request from the person's phrasebook runs what their family wrote it means.
+        val known = Phrasebook.match(task, config.phrases)
+        known?.let { onEvent(AgentEvent.Understood(task, it.phrase.means)) }
+        val meant = known?.phrase?.means?.trim() ?: task
+        if (ContentFilter.isAdult(meant)) return Outcome.Stopped(ContentFilter.REFUSAL)
+        said = if (known != null) task else null
+        scope = TaskScope.of(task) + TaskScope.of(meant)
+        return runMeant(meant)
+    }
 
-        InstantCommands.match(task) { device.isAppName(it) }?.let { lines ->
+    private suspend fun runMeant(task: String): Outcome {
+        val quick = InstantCommands.match(task) { device.isAppName(it) }
+            ?: Phrasebook.expand(task, config.phrases).takeIf { it != task }?.let { InstantCommands.match(it) { device.isAppName(it) } }
+        quick?.let { lines ->
             onEvent(AgentEvent.Status("Running \"${lines.joinToString("; ")}\""))
             val obs = device.observe()
             val turn = Turn(0, obs, null, task)
@@ -304,7 +325,7 @@ class Planner(
         suspend fun plan(task: String): Outcome? {
             val request = LlmRequest(
                 system = Prompt.system(config.promptStyle),
-                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers, config.promptStyle, config.replyLanguage, userSettings()),
+                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers, config.promptStyle, config.replyLanguage, userSettings(task)),
                 imageJpeg = obs.jpeg,
             )
             onEvent(AgentEvent.Planning(n, request.text, request.imageJpeg?.size ?: 0))
@@ -485,8 +506,15 @@ class Planner(
         }
     }
 
-    /** The user's settings the model must follow: allowed apps, and how calls and messages go. */
-    private fun userSettings(): List<String> = buildList {
+    /**
+     * The user's settings the model must follow: allowed apps, how calls and messages go, and
+     * their own words, most relevant first (fewer for a small model on the phone).
+     */
+    private fun userSettings(task: String): List<String> = buildList {
+        said?.let { add("The user said “${it.take(120)}”; their family set that to mean the task above.") }
+        val budget = if (config.promptStyle == PromptStyle.COMPACT) 500 else 1_800
+        val words = Phrasebook.forPrompt(said ?: task, config.phrases, budget)
+        if (words.isNotEmpty()) add("This user's own words and phrases, from their family: " + words.joinToString("; "))
         val apps = gate.apps
         if (apps.limited) {
             add("Apps you may use: ${apps.list}. Never open or use any other app. If the task needs another app, say so in one sentence and write done.")

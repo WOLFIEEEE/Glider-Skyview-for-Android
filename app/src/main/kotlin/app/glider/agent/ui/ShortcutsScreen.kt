@@ -268,6 +268,12 @@ fun ShortcutsScreen(onBack: () -> Unit) {
                     for (l in SpokenLanguage.entries) {
                         VolumeChoice(l.native, l.note, language == l) {
                             language = l; settings.speechLanguage = l.tag; pickLanguage = false
+                            // Marwari comes with a starter phrasebook to check, once.
+                            if (l == SpokenLanguage.MARWARI && !settings.marwariStarterAdded) {
+                                val have = settings.phrases.map { it.kind to it.said.first() }.toSet()
+                                settings.phrases = settings.phrases + app.glider.core.phrases.MarwariStarter.all.filter { (it.kind to it.said.first()) !in have }
+                                settings.marwariStarterAdded = true
+                            }
                         }
                     }
                 }

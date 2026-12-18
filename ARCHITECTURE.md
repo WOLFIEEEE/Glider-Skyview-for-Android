@@ -397,6 +397,29 @@ may use: …" and the call and message preferences into every context, in both p
   R8 keeps `com.sun.jna.**` and `org.vosk.**` (JNA direct mapping finds natives by name). They
   add about 4 MB to the release APK.
 
+## Phrasebook (`core/phrases`, `ui/PhrasebookScreens.kt`)
+
+* `Phrase`: how a request or word is said (one or more recognizer transcripts), what it means
+  (a task, or a word's meaning and a note), whether it is an unchecked starter entry, and use
+  counts. Stored as JSON in `SettingsStore.phrases` (`PhraseJson`, also the share/import format).
+* `Phrasebook.match`: words are transliterated to Latin and a few spellings of request endings
+  are made one (दयो/दियो/दो/दीजो…); the sentence and each recording are aligned word by word
+  (substitution costs 1 − sound-alike similarity, below 0.75 a full miss; a missing or extra
+  word costs 1, a softening word like "नी"/"ji" 0.3; one word may match two). A request matches
+  at 0.82 or more, and only if no request with a different meaning is within 0.05.
+* `Planner.runInner`: a match emits `AgentEvent.Understood`, runs the family's meaning as the
+  task (scope from both the words said and the meaning; the gate is unchanged), and tells the
+  model what was said. Quick commands also try the task with single-word entries swapped for
+  their meaning (`expand`).
+* `Phrasebook.forPrompt` gives the model the entries that fit the task first (sharing words that
+  are not very common or very short), then the most used and newest, within 1,800 characters
+  (500 for the on-phone model).
+* `MarwariStarter`: 87 words and 23 requests, all marked unchecked; a test checks that every
+  starter request matches itself and never another meaning.
+* The editor records with `SpeechInput` in the chosen language, the same recognizer tasks use,
+  so stored transcripts look like what Glider will hear; it warns when a recording already
+  sounds like a request with a different meaning.
+
 ## Settings for families (`ui/ControlScreens.kt`, `ui/WakeScreen.kt`)
 
 Show on screen (`applyOnScreen`: the bubble, and `FLAG_REQUEST_ACCESSIBILITY_BUTTON` toggled
@@ -624,6 +647,7 @@ Power cannot be used, and has **Try it now**.
 | Hugging Face | a download request for a pinned model file | only when the user downloads an on-phone model |
 | Nobody, with the on-phone model | task, screens and answers stay on the phone | always |
 | The model the user chose | names of up to 3 contacts that fit a spoken name | only when several fit |
+| The model the user chose | phrasebook entries that fit the task, as text | while a task runs, if there is a phrasebook |
 | alphacephei.com | a download request for a pinned "Hey Glider" model | only when the user downloads one |
 | Nobody ("Hey Glider") | audio stays in memory 0.1 s at a time; only the name's phrases can be recognized | while it is on |
 | Nobody | anything | when no task runs |

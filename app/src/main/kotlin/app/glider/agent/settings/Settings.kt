@@ -1,5 +1,6 @@
 package app.glider.agent.settings
 
+import app.glider.core.phrases.Phrase
 import org.json.JSONObject
 import org.json.JSONArray
 import app.glider.core.commands.MessageVia
@@ -200,6 +201,26 @@ class SettingsStore(context: Context) {
             prefs.edit().putString("nicknames", arr.toString()).apply()
         }
 
+    // --- Phrasebook -------------------------------------------------------------------------------
+
+    /** The person's own requests and words, written by their family. Kept on the phone only. */
+    var phrases: List<Phrase>
+        get() = PhraseJson.read(prefs.getString("phrases", "[]") ?: "[]")
+        set(v) = prefs.edit().putString("phrases", PhraseJson.write(v)).apply()
+
+    /** True once the Marwari starter list was offered, so deleting it does not bring it back. */
+    var marwariStarterAdded: Boolean
+        get() = prefs.getBoolean("marwari_starter", false)
+        set(v) = prefs.edit().putBoolean("marwari_starter", v).apply()
+
+    /** Counts a use of the request the planner understood, so the most used come first. */
+    fun recordPhraseUse(said: String, meaning: String) {
+        val list = phrases
+        val i = list.indexOfFirst { it.kind == Phrase.Kind.REQUEST && it.means == meaning }
+        if (i < 0) return
+        phrases = list.toMutableList().also { it[i] = it[i].copy(uses = it[i].uses + 1, lastUsed = System.currentTimeMillis()) }
+    }
+
     // --- Listening -------------------------------------------------------------------------------
 
     /** Waits longer before deciding the user has finished speaking: for people who pause mid-sentence. */
@@ -274,4 +295,44 @@ enum class TalkBack {
     WHEN_SPOKEN,
     ALWAYS,
     OFF,
+}
+
+/** The phrasebook as JSON: for storage, and to share or import it as text. */
+object PhraseJson {
+    fun write(list: List<Phrase>): String = JSONArray().apply {
+        list.forEach { p ->
+            put(
+                JSONObject()
+                    .put("said", JSONArray(p.said))
+                    .put("means", p.means)
+                    .put("kind", p.kind.name)
+                    .put("note", p.note)
+                    .put("starter", p.starter)
+                    .put("uses", p.uses)
+                    .put("last", p.lastUsed),
+            )
+        }
+    }.toString()
+
+    /** Reads a phrasebook; entries it cannot read are skipped. */
+    fun read(text: String): List<Phrase> = runCatching {
+        val arr = JSONArray(text.trim())
+        (0 until arr.length()).mapNotNull { i ->
+            runCatching {
+                val o = arr.getJSONObject(i)
+                val said = o.getJSONArray("said").let { a -> (0 until a.length()).map { a.getString(it).trim() } }.filter { it.isNotEmpty() }
+                val means = o.optString("means").trim()
+                if (said.isEmpty() || means.isEmpty()) return@mapNotNull null
+                Phrase(
+                    said = said.take(10).map { it.take(200) },
+                    means = means.take(300),
+                    kind = runCatching { Phrase.Kind.valueOf(o.optString("kind")) }.getOrDefault(Phrase.Kind.REQUEST),
+                    note = o.optString("note").take(120),
+                    starter = o.optBoolean("starter", false),
+                    uses = o.optInt("uses", 0),
+                    lastUsed = o.optLong("last", 0),
+                )
+            }.getOrNull()
+        }
+    }.getOrDefault(emptyList())
 }
