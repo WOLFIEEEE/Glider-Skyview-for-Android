@@ -1,7 +1,7 @@
 # Glider
 
-[![ci](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml/badge.svg)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/WOLFIEEEE/Glider---Skyview-for-Android?label=download)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest)
+[![ci](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/actions/workflows/ci.yml/badge.svg)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/WOLFIEEEE/Glider-Skyview-for-Android?label=download)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Tell your Android phone what to do.** Glider looks at the screen and taps, types and scrolls
@@ -14,8 +14,8 @@ Glider is open source (Apache 2.0) and is **not on Google Play**: Play's rules d
 that use Android's accessibility features to act on their own, which is exactly what Glider does.
 You install it from this repository's releases instead.
 
-**[Download Glider (APK)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk)** · Android 11 or later ·
-[all versions](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases) · [how to install](#install)
+**[Download Glider (APK)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest/download/glider.apk)** · Android 11 or later ·
+[all versions](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases) · [how to install](#install)
 
 | | | | |
 |:-:|:-:|:-:|:-:|
@@ -62,8 +62,8 @@ safety gate before it runs. The design, inspired by the open-source desktop agen
 
 Requires Android 11 or later on a 64-bit phone (almost every phone since 2019).
 
-1. Download **[glider.apk](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk)** (always the newest
-   version), or a specific `glider-<version>.apk` from the [Releases](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases) page.
+1. Download **[glider.apk](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest/download/glider.apk)** (always the newest
+   version), or a specific `glider-<version>.apk` from the [Releases](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases) page.
 2. Optional, recommended: check that it is the real APK. The `.sha256` file next to it has its
    checksum, and the signing certificate's SHA-256 is:
    ```
@@ -244,8 +244,8 @@ Its accuracy on phone tasks has not been measured yet.
 You need JDK 17 or later and the Android SDK with platform 37 (Android Studio provides both).
 
 ```
-git clone https://github.com/WOLFIEEEE/Glider---Skyview-for-Android.git
-cd Glider---Skyview-for-Android
+git clone https://github.com/WOLFIEEEE/Glider-Skyview-for-Android.git
+cd Glider-Skyview-for-Android
 ./gradlew :core:test            # about 80 unit tests, no phone needed
 ./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk

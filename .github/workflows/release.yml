@@ -6,7 +6,7 @@
 #
 # Each release gets glider-<version>.apk, its .sha256, and glider.apk, so this link always
 # downloads the newest version:
-#   https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk
+#   https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest/download/glider.apk
 #
 # Needs four repository secrets (Settings > Secrets and variables > Actions):
 #   GLIDER_KEYSTORE_BASE64   the release keystore file, base64-encoded
