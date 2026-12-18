@@ -6,9 +6,17 @@ import java.util.Locale
  * A language Glider listens for and answers in. The phone's speech recognizer and voices do the
  * work; Glider only asks them for this language instead of the phone's.
  */
-enum class SpokenLanguage(val tag: String, val english: String, val native: String) {
+enum class SpokenLanguage(
+    val tag: String,
+    val english: String,
+    val native: String,
+    /** The recognizer and voice language: the closest one phones have, for a language they lack. */
+    val listenAs: String = tag,
+) {
     ENGLISH_INDIA("en-IN", "English (India)", "English"),
     HINDI("hi-IN", "Hindi", "हिन्दी"),
+    /** No phone recognizer or voice knows Marwari; Hindi hears it well, and the model is told it is Marwari. */
+    MARWARI("mwr-IN", "Marwari", "मारवाड़ी", listenAs = "hi-IN"),
     BENGALI("bn-IN", "Bengali", "বাংলা"),
     MARATHI("mr-IN", "Marathi", "मराठी"),
     TELUGU("te-IN", "Telugu", "తెలుగు"),
@@ -21,7 +29,10 @@ enum class SpokenLanguage(val tag: String, val english: String, val native: Stri
     URDU("ur-IN", "Urdu", "اردو"),
     ;
 
-    val locale: Locale get() = Locale.forLanguageTag(tag)
+    val locale: Locale get() = Locale.forLanguageTag(listenAs)
+
+    /** What the picker says under the name. */
+    val note: String get() = if (listenAs == tag) english else "$english · heard and spoken with Hindi"
 
     companion object {
         /** The chosen language, or null for the phone's own language. */

@@ -128,11 +128,11 @@ class SafetyGate(
             is Command.Open -> if (apps.allowsOpen(cmd.target)) null else "\"${cmd.target.take(40)}\" is not allowed. $only"
             is Command.Call -> {
                 val via = if (cmd.video) CallVia.WHATSAPP else cmd.via ?: CallVia.PHONE
-                if (apps.allowsCall(via)) null else "it needs ${via.title}. $only"
+                if (apps.allowsCall(via)) null else "calling needs ${if (via == CallVia.PHONE) "the Phone app" else "WhatsApp"}. $only"
             }
             is Command.Message -> {
                 val via = cmd.via ?: MessageVia.WHATSAPP
-                if (apps.allowsMessage(via)) null else "it needs ${via.title}. $only"
+                if (apps.allowsMessage(via)) null else "writing to someone needs ${if (via == MessageVia.WHATSAPP) "WhatsApp" else "the Messages app"}. $only"
             }
             else -> {
                 val pkg = target?.packageName?.takeIf { it.isNotEmpty() } ?: obs.packageName

@@ -198,6 +198,14 @@ English ("WhatsApp kholo", "अम्मा को मैसेज भेजो"
 * **Opening an app is instant** in Hindi too: "YouTube kholo" or "YouTube खोलो" opens it without
   asking the model.
 
+**Marwari.** No phone's speech recognizer or voice knows Marwari yet, so choose **मारवाड़ी
+Marwari** in Language you speak: Glider listens with Hindi, which writes Marwari down well,
+tells the AI that the words are Marwari (म्हने, थे, कोनी, कठे, लगा दयो…), and answers in simple
+Hindi with familiar Marwari words, spoken by a Hindi voice. Marwari requests like "बेटा ने फोन
+लगा दयो" or "YouTube खोल दयो" run instantly, and "सा" and "हुकम" after a name ("पापा सा") are
+understood as respect. Turning on **Wait longer when I pause** and adding **Names you use** (बीनणी,
+बाईसा, बेटा) help most.
+
 ## For families and older users
 
 Glider can be set up by a son, daughter or carer for someone who finds phones hard.

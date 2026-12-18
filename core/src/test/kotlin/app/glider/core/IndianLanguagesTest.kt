@@ -101,4 +101,38 @@ class IndianLanguagesTest {
             assertFalse("The user speaks" in Prompt.context("dark mode on", obs, 1, 25, emptyList(), emptyList(), style = style))
         }
     }
+
+    @Test
+    fun marwariPhrasesWorkLikeHindi() {
+        val apps = { n: String -> n.lowercase() in setOf("youtube", "whatsapp") }
+        assertEquals(listOf("call \"बेटा\""), InstantCommands.match("बेटा ने फोन लगा दयो", apps))
+        assertEquals(listOf("video call \"बाईसा\""), InstantCommands.match("बाईसा ने वीडियो कॉल कर दयो", apps))
+        assertEquals(listOf("call \"mummy\""), InstantCommands.match("mummy ne call laga dyo", apps))
+        assertEquals(listOf("open \"YouTube\""), InstantCommands.match("YouTube खोल दयो", apps))
+        assertEquals(listOf("open \"whatsapp\""), InstantCommands.match("whatsapp khol dyo", apps))
+        // "Mummy ne call kiya" (Mummy called) is a statement, not a request.
+        assertEquals(null, InstantCommands.match("mummy ne call kiya", apps))
+    }
+
+    @Test
+    fun marwariRespectWordsAreNotPartOfTheName() {
+        val book = listOf(
+            app.glider.core.commands.Contact("1", "Papa Ji"),
+            app.glider.core.commands.Contact("2", "Dada Hukum"),
+            app.glider.core.commands.Contact("3", "Bhabhi"),
+        )
+        fun found(q: String) = (app.glider.core.people.ContactMatcher.match(q, book) as app.glider.core.people.ContactMatcher.Match.Found).contact.name
+        assertEquals("Papa Ji", found("पापा सा"))
+        assertEquals("Dada Hukum", found("दादा"))
+        assertEquals("Bhabhi", found("भाभी सा"))
+    }
+
+    @Test
+    fun theModelIsToldAboutMarwari() {
+        val obs = Observation(null, 720, 1600, emptyList(), "com.android.settings", "Settings")
+        for (style in PromptStyle.entries) {
+            val text = Prompt.context("बेटा ने फोन लगा दयो", obs, 1, 25, emptyList(), emptyList(), style = style, replyLanguage = "Marwari")
+            assertTrue("The user speaks Marwari (Rajasthani)" in text && "simple, warm Hindi" in text, style.name)
+        }
+    }
 }

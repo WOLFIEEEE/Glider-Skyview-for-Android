@@ -590,8 +590,8 @@ object InstantCommands {
         }
         call(t, task)?.let { return listOf(it) }
         val open = Regex("""^(?:open|launch|start) (?:the )?(.+?)(?: app)?$""").find(t)
-            // Hindi, in Latin letters or Devanagari: "YouTube kholo", "WhatsApp खोलो".
-            ?: Regex("""^(.+?)(?: app)? (?:kholo|khol do|kholiye|kholna|खोलो|खोल दो|खोलिए|खोलना)$""").find(t)
+            // Hindi and Marwari, in Latin letters or Devanagari: "YouTube kholo", "WhatsApp खोल दयो".
+            ?: Regex("""^(.+?)(?: app)? (?:kholo|khol do|kholiye|kholna|khol dyo|kholo ni|खोलो|खोल दो|खोलिए|खोलना|खोल दयो|खोलो नी|खोल दीजो)$""").find(t)
         open?.let { m ->
             val name = m.groupValues[1].trim()
             val compound = Regex("""\b(?:and|then|to|in|on|with|for|from|aur|ka|ki|ke|me|mein)\b|,""").containsMatchIn(name)
@@ -616,12 +616,14 @@ object InstantCommands {
         val s = whatsapp.replace(t, "")
         val video = """(?:video ?call|vc|वीडियो कॉल)"""
         val voice = """(?:call|phone|fone|ring|dial|कॉल|फोन|फ़ोन)"""
-        val please = """(?:karo|kar do|kardo|lagao|laga do|kijiye|karna|milao|करो|कर दो|लगाओ|लगा दो|कीजिए|मिलाओ)"""
+        val please = """(?:karo|kar do|kardo|lagao|laga do|kijiye|karna|milao|laga dyo|kar dyo|mila dyo|lagao ni|karo ni|करो|कर दो|लगाओ|लगा दो|कीजिए|मिलाओ|लगा दयो|कर दयो|मिला दयो|लगाओ नी|करो नी|लगा दीजो|कर दीजो)"""
+        // "Mummy ko" in Hindi is "mummy ne" (or "nai") in Marwari.
+        val to = """(?:ko|ne|nai|को|ने|नै)"""
         val patterns = listOf(
             Regex("""^$video (.+)$""") to true,
             Regex("""^(?:call|phone|ring|dial) (.+)$""") to false,
-            Regex("""^(.+?) (?:ko|को) $video $please$""") to true,
-            Regex("""^(.+?) (?:ko|को) $voice $please$""") to false,
+            Regex("""^(.+?) $to $video $please$""") to true,
+            Regex("""^(.+?) $to $voice $please$""") to false,
         )
         for ((rx, isVideo) in patterns) {
             val name = rx.find(s)?.groupValues?.get(1)?.trim() ?: continue

@@ -266,7 +266,7 @@ fun ShortcutsScreen(onBack: () -> Unit) {
                         language = null; settings.speechLanguage = ""; pickLanguage = false
                     }
                     for (l in SpokenLanguage.entries) {
-                        VolumeChoice(l.native, l.english, language == l) {
+                        VolumeChoice(l.native, l.note, language == l) {
                             language = l; settings.speechLanguage = l.tag; pickLanguage = false
                         }
                     }

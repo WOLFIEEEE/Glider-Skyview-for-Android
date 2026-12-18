@@ -28,7 +28,9 @@ object ContactMatcher {
     private const val LEAD = 0.06
 
     /** Words that are politeness, not the name: "Papa ji", "Sharma sahab", "Dr Mehta". */
-    private val POLITE = setOf("ji", "jee", "sahab", "saheb", "sahib", "sir", "madam", "mam", "maam", "mr", "mrs", "ms", "dr", "shri", "sri", "smt", "bhai", "didi", "uncle", "aunty", "auntie")
+    private val POLITE = setOf("ji", "jee", "sahab", "saheb", "sahib", "sir", "madam", "mam", "maam", "mr", "mrs", "ms", "dr", "shri", "sri", "smt", "bhai", "didi", "uncle", "aunty", "auntie",
+        // Marwari: "Papa sa", "Bhabhi sa", "Dada hukum".
+        "sa", "saa", "hukum", "hukam", "hukm")
 
     fun match(query: String, contacts: List<Contact>): Match {
         val q = words(query)

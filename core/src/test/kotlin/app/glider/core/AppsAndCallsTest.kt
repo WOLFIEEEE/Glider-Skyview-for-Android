@@ -92,7 +92,7 @@ class AppsAndCallsTest {
         val home = screen("com.google.android.apps.nexuslauncher", "Home")
         val mummy = Contact("1", "Mummy")
         val phoneCall = Command.Call("Mummy", false, CallVia.PHONE, "call \"Mummy\"", mummy)
-        assertTrue("normal phone call" in assertIs<Verdict.Deny>(gate.check(phoneCall, null, home)).reason)
+        assertTrue("calling needs the Phone app" in assertIs<Verdict.Deny>(gate.check(phoneCall, null, home)).reason)
         val video = Command.Call("Mummy", true, CallVia.WHATSAPP, "video call \"Mummy\"", mummy)
         val ask = assertIs<Verdict.Confirm>(gate.check(video, null, home))
         assertEquals("Video call Mummy on WhatsApp?" to Risk.CALL, ask.question to ask.risk)

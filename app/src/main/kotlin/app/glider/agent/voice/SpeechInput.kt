@@ -72,8 +72,8 @@ class SpeechInput(
                 .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4_000L)
         }
         SpokenLanguage.of(GliderApp.settings.speechLanguage)?.let {
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it.tag)
-                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, it.tag)
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it.listenAs)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, it.listenAs)
         }
         r.startListening(intent)
     }

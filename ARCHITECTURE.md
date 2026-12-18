@@ -571,6 +571,9 @@ neutrals, one orange accent, Plus Jakarta Sans), shared pieces in `ui/Components
 chosen in `Settings.speechLanguage` (`voice/SpokenLanguage.kt`: English (India) and eleven Indian
 languages, as BCP 47 tags such as `hi-IN`), it passes `EXTRA_LANGUAGE` and
 `EXTRA_LANGUAGE_PREFERENCE`, and a recognizer without that language gets a plain message.
+A language phones lack is heard and spoken through a close one (`SpokenLanguage.listenAs`:
+Marwari through `hi-IN`), and `Prompt.languageLine` gives the model a fuller note for it
+(`LANGUAGE_NOTES`: Marwari words it may see misspelled as Hindi, and replies in simple Hindi).
 `AgentController` puts the language's English name into `PlannerConfig.replyLanguage`, and
 `Prompt.context` adds one line asking for say, ask and done text in that language and its script
 (not for English).

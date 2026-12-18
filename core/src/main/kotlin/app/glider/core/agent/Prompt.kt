@@ -151,10 +151,23 @@ done "YouTube is open."
     }.trimEnd()
 
     /** The user's chosen language: replies are spoken in it, even for a task typed in Latin letters. */
-    private fun languageLine(language: String?): String? =
+    fun languageLine(language: String?): String? =
         language?.takeIf { it.isNotBlank() && !it.startsWith("English") }?.let {
-            "The user speaks ${oneLine(it)}: write say, ask and done text in ${oneLine(it)}, in its own script."
+            LANGUAGE_NOTES[it] ?: "The user speaks ${oneLine(it)}: write say, ask and done text in ${oneLine(it)}, in its own script."
         }
+
+    /**
+     * Languages phones cannot hear or speak, so Glider uses a close one: the model must know what
+     * it is reading, and answer in words the user follows and the phone's voice can say.
+     */
+    private val LANGUAGE_NOTES = mapOf(
+        "Marwari" to "The user speaks Marwari (Rajasthani). Spoken tasks come through a Hindi recognizer, so " +
+            "Marwari words may be spelled like Hindi or misheard: read them as Marwari (म्हने/म्हारो = me/my, " +
+            "थे/थाने/थारो = you/your, कोनी = no/not, कठे = where, अठे = here, कांई = what, पाछो = back/again, " +
+            "दयो = give or do it, फोन लगा दयो = make the call, बीनणी = daughter-in-law, बाईसा = sister or daughter; " +
+            "सा and हुकम after a name are respect words). Write say, ask and done text in simple, warm Hindi " +
+            "that a Marwari speaker follows easily, with common Marwari words where natural, in Devanagari.",
+    )
 
     private fun compactContext(
         task: String,
