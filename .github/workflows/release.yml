@@ -99,7 +99,38 @@ jobs:
       - name: Keystore
         env:
           GLIDER_KEYSTORE_BASE64: ${{ secrets.GLIDER_KEYSTORE_BASE64 }}
-        run: echo "$GLIDER_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/glider-release.jks"
+        # Spaces and line breaks are never part of base64: drop any that came with a paste.
+        run: printf '%s' "$GLIDER_KEYSTORE_BASE64" | tr -d ' \r\n\t' | base64 -d > "$RUNNER_TEMP/glider-release.jks"
+
+      # Says which secret is wrong, in a message on the run's page, before the build starts.
+      # Nothing here prints a secret; GitHub also masks them in the log.
+      - name: Check the signing secrets work
+        env:
+          STORE_PW: ${{ secrets.GLIDER_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.GLIDER_KEY_ALIAS }}
+          KEY_PW: ${{ secrets.GLIDER_KEY_PASSWORD }}
+        run: |
+          KS="$RUNNER_TEMP/glider-release.jks"
+          SIZE=$(stat -c %s "$KS")
+          fail() { echo "::error::$1"; exit 1; }
+          for name in STORE_PW KEY_ALIAS KEY_PW; do
+            case "${!name}" in
+              *[[:space:]] | [[:space:]]*) fail "$(echo "$name" | sed 's/STORE_PW/GLIDER_KEYSTORE_PASSWORD/;s/KEY_ALIAS/GLIDER_KEY_ALIAS/;s/KEY_PW/GLIDER_KEY_PASSWORD/') starts or ends with a space or line break. Paste it again without them." ;;
+            esac
+          done
+          [ "$SIZE" -gt 0 ] || fail "GLIDER_KEYSTORE_BASE64 decoded to nothing. Paste the whole value again."
+          if ! keytool -list -keystore "$KS" -storepass:env STORE_PW > /dev/null 2>&1; then
+            [ "$SIZE" -eq 4264 ] && fail "GLIDER_KEYSTORE_PASSWORD is wrong: the keystore is complete but does not open with it."
+            fail "GLIDER_KEYSTORE_BASE64 is incomplete or wrong: it decoded to $SIZE bytes, and Glider's keystore is 4264 bytes (5688 characters of base64, one line)."
+          fi
+          keytool -list -keystore "$KS" -storepass:env STORE_PW -alias "$KEY_ALIAS" > /dev/null 2>&1 ||
+            fail "GLIDER_KEY_ALIAS does not name the key in the keystore. It should be: glider"
+          [ "$KEY_PW" = "$STORE_PW" ] ||
+            fail "GLIDER_KEY_PASSWORD differs from GLIDER_KEYSTORE_PASSWORD. Glider's keystore (PKCS12) uses one password for both: give both secrets the same value."
+          CERT=$(keytool -list -v -keystore "$KS" -storepass:env STORE_PW -alias "$KEY_ALIAS" | grep -m1 'SHA256:' | awk '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          [ "$CERT" = "$EXPECTED_CERT_SHA256" ] ||
+            fail "GLIDER_KEYSTORE_BASE64 holds a different key (certificate $CERT), not Glider's release key."
+          echo "The signing secrets work: $SIZE bytes, Glider's release certificate."
 
       - name: Test and build
         env:
@@ -109,7 +140,12 @@ jobs:
           GLIDER_KEY_PASSWORD: ${{ secrets.GLIDER_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :core:test :app:assembleRelease -PversionName="$VERSION" -PversionCode="$VERSION_CODE"
+          ./gradlew --no-daemon :core:test :app:assembleRelease -PversionName="$VERSION" -PversionCode="$VERSION_CODE" 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            # Put Gradle's reason on the run's page, where it can be read without opening the log.
+            WHY=$(grep -A8 'What went wrong' "$RUNNER_TEMP/build.log" | tr '\n' ' ' | cut -c1-1500)
+            echo "::error::The build failed: ${WHY:-see the log of this step}"
+            exit 1
+          }
 
       - name: Remove the keystore
         if: always()
