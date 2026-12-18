@@ -97,4 +97,48 @@ class OnDeviceTest {
         assertEquals(Prompt.SYSTEM_COMPACT, provider.requests.single().system)
         assertTrue(provider.requests.single().text.endsWith("Next commands:"))
     }
+
+    private class Recorder(private val obs: Observation) : app.glider.core.agent.Device {
+        val executed = mutableListOf<String>()
+        override suspend fun observe() = obs
+        override suspend fun execute(cmd: app.glider.core.commands.Command.Acting, target: Element?, obs: Observation): app.glider.core.agent.ExecResult {
+            executed += cmd.source
+            return app.glider.core.agent.ExecResult.OK
+        }
+        override suspend fun confirm(ask: app.glider.core.safety.Verdict.Confirm) = true
+        override suspend fun say(text: String) {}
+        override suspend fun settle(maxMs: Long) = true
+    }
+
+    private val compact = PlannerConfig(promptStyle = PromptStyle.COMPACT, doneNeedsAction = true, settleMs = 0)
+
+    @Test
+    fun aDoneBeforeAnyActionIsSentBackOnce() = runTest {
+        val provider = ScriptedProvider(listOf("say \"Turning on dark mode\"\ndone \"I turned it on.\"", "tap #4\ndone \"Dark mode is on.\""), chunkDelayMs = 0)
+        val device = Recorder(screen(3, controlsAtEnd = 1))
+        val outcome = Planner(provider, device, SafetyGate("app.glider.agent"), compact).run("turn on dark mode in this app")
+        assertEquals(app.glider.core.agent.Outcome.Done("Dark mode is on."), outcome)
+        assertEquals(listOf("tap #4"), device.executed)
+        assertEquals(2, provider.requests.size)
+        assertTrue("done refused: nothing has been done" in provider.requests[1].text)
+    }
+
+    @Test
+    fun aSecondDoneWithoutActionEndsTheTask() = runTest {
+        // The task may already be done (dark mode was on): the second done is believed.
+        val provider = ScriptedProvider(listOf("done \"It is already on.\"", "done \"Dark mode was already on.\""), chunkDelayMs = 0)
+        val device = Recorder(screen(3))
+        val outcome = Planner(provider, device, SafetyGate("app.glider.agent"), compact).run("turn on dark mode in this app")
+        assertEquals(app.glider.core.agent.Outcome.Done("Dark mode was already on."), outcome)
+        assertTrue(device.executed.isEmpty())
+        assertEquals(2, provider.requests.size)
+    }
+
+    @Test
+    fun cloudModelsKeepTheirFirstDone() = runTest {
+        val provider = ScriptedProvider(listOf("done \"Already on.\""), chunkDelayMs = 0)
+        val outcome = Planner(provider, Recorder(screen(3)), SafetyGate("app.glider.agent"), PlannerConfig(settleMs = 0)).run("turn on dark mode in this app")
+        assertEquals(app.glider.core.agent.Outcome.Done("Already on."), outcome)
+        assertEquals(1, provider.requests.size)
+    }
 }

@@ -321,8 +321,13 @@ controls first and then text, kept in screen order; the last 6 steps; the last 3
 * `OnDeviceProvider`: one `Conversation` per step with the compact system prompt, the screenshot
   as `Content.ImageBytes` and the context as text; greedy sampling (top-k 1) so a screen gives the
   same plan; replies capped at 384 tokens; Stop cancels the native generation.
-* `AgentController` uses it with `PromptStyle.COMPACT`, at most 3 actions per turn, and no done
-  check (each step is one model call on the phone). The safety gate is unchanged.
+* `AgentController` uses it with `PromptStyle.COMPACT`, at most 3 actions per turn, no done
+  check (each step is one model call on the phone), and `PlannerConfig.doneNeedsAction`: the first
+  `done` that comes before any action is sent back once with a note in the history, because small
+  models often declare a task finished without doing it; a second one ends the task (it may truly
+  be done already). The safety gate is unchanged.
+* `OnDeviceEngine.acquire` and `speedTest` always switch to `Dispatchers.IO`: loading reads
+  gigabytes and can take minutes on a slow phone, so it must never run on the main thread.
 * The GPU backend needs `libOpenCL.so` and `libvndksupport.so` as optional native libraries in the
   manifest. LiteRT-LM ships 64-bit code only, so release APKs carry `arm64-v8a` (compressed, about
   15 MB) and debug builds add `x86_64` for emulators. `proguard-rules.pro` keeps

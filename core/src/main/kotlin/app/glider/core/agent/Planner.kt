@@ -106,6 +106,12 @@ data class PlannerConfig(
     val maxQuestions: Int = 4,
     /** The full prompt for cloud models; the compact one for small models on the phone. */
     val promptStyle: PromptStyle = PromptStyle.FULL,
+    /**
+     * Send back the first "done" that comes before any action, once, as small models often
+     * declare a task finished without doing it. A second "done" ends the task (it may truly be
+     * done already, like dark mode that was on).
+     */
+    val doneNeedsAction: Boolean = false,
     /** The language the user chose to speak (an English name, like "Hindi"), or null for any. */
     val replyLanguage: String? = null,
 )
@@ -135,6 +141,8 @@ class Planner(
 
     private val history = mutableListOf<String>()
     private val notes = mutableListOf<String>()
+    private var actedInTask = 0
+    private var earlyDoneSentBack = false
 
     /** The user's answers to Glider's questions, trusted like the task. */
     private val answers = mutableListOf<Pair<String, String>>()
@@ -200,6 +208,7 @@ class Planner(
                 out to t
             }
             outcome?.let { return it }
+            actedInTask += turn.acted
 
             if (turn.acted == 0) {
                 checkNext = false
@@ -330,7 +339,15 @@ class Planner(
             }
             onEvent(AgentEvent.Line(n, parsed.source))
             when (parsed) {
-                is Command.Done -> throw EndTurn(Outcome.Done(parsed.summary.ifBlank { "Done." }))
+                is Command.Done -> {
+                    if (config.doneNeedsAction && actedInTask + acted == 0 && !earlyDoneSentBack) {
+                        earlyDoneSentBack = true
+                        history += "done refused: nothing has been done on the phone yet. Do the task with commands; " +
+                            "write done only when the screen shows it is finished."
+                        throw EndTurn()
+                    }
+                    throw EndTurn(Outcome.Done(parsed.summary.ifBlank { "Done." }))
+                }
                 is Command.Say -> {
                     said = true
                     lastSaid = parsed.text

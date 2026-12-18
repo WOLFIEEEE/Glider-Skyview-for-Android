@@ -120,7 +120,7 @@ model. Choose **On this phone (beta)** in Settings › Model, then:
   Android's download manager, which waits for Wi-Fi with working internet and survives Glider
   closing. Each model is pinned to one published version and checked against its SHA-256 before
   Glider uses it. It is stored where only Glider can read it, and is removed with Glider.
-* **Test speed** loads the model and times a short reply. Glider uses the graphics chip when it
+* **Test speed** loads the model and times a short reply (the first load can take a minute or more). Glider uses the graphics chip when it
   can and falls back to the processor. On a 2026 flagship, Google measures Gemma 4 E2B at about
   3,800 tokens/s reading and 52 tokens/s writing on the graphics chip, which is roughly 2 to 3
   seconds per step; mid-range phones are several times slower.

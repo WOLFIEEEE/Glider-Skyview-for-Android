@@ -129,7 +129,7 @@ object AgentController {
             // A small model on the phone: the compact prompt, fewer lines per step, no done check.
             return launch(
                 task.trim(), OnDeviceProvider(GliderApp.instance, model), null, "${model.title} (on this phone)", byVoice,
-                PlannerConfig(maxTurns = settings.maxTurns, maxActionsPerTurn = 3, promptStyle = PromptStyle.COMPACT),
+                PlannerConfig(maxTurns = settings.maxTurns, maxActionsPerTurn = 3, promptStyle = PromptStyle.COMPACT, doneNeedsAction = true),
             )
         }
         val provider = try {
