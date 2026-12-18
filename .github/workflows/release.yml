@@ -113,10 +113,14 @@ jobs:
           KS="$RUNNER_TEMP/glider-release.jks"
           SIZE=$(stat -c %s "$KS")
           fail() { echo "::error::$1"; exit 1; }
-          for name in STORE_PW KEY_ALIAS KEY_PW; do
-            case "${!name}" in
-              *[[:space:]] | [[:space:]]*) fail "$(echo "$name" | sed 's/STORE_PW/GLIDER_KEYSTORE_PASSWORD/;s/KEY_ALIAS/GLIDER_KEY_ALIAS/;s/KEY_PW/GLIDER_KEY_PASSWORD/') starts or ends with a space or line break. Paste it again without them." ;;
-            esac
+          # A paste often brings a line break or space at an end; Glider's passwords and alias have
+          # none, so they are trimmed (the build step does the same). keytool still checks the result.
+          trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"; printf '%s' "$v"; }
+          for pair in STORE_PW:GLIDER_KEYSTORE_PASSWORD KEY_ALIAS:GLIDER_KEY_ALIAS KEY_PW:GLIDER_KEY_PASSWORD; do
+            var=${pair%%:*}; secret=${pair#*:}
+            value=$(trim "${!var}")
+            [ "$value" = "${!var}" ] || echo "::warning::$secret had a space or line break at one end; Glider ignored it. You can paste it again without it."
+            export "$var=$value"
           done
           [ "$SIZE" -gt 0 ] || fail "GLIDER_KEYSTORE_BASE64 decoded to nothing. Paste the whole value again."
           if ! keytool -list -keystore "$KS" -storepass:env STORE_PW > /dev/null 2>&1; then
@@ -139,6 +143,10 @@ jobs:
           GLIDER_KEY_ALIAS: ${{ secrets.GLIDER_KEY_ALIAS }}
           GLIDER_KEY_PASSWORD: ${{ secrets.GLIDER_KEY_PASSWORD }}
         run: |
+          trim() { local v="$1"; v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"; printf '%s' "$v"; }
+          export GLIDER_KEYSTORE_PASSWORD="$(trim "$GLIDER_KEYSTORE_PASSWORD")"
+          export GLIDER_KEY_ALIAS="$(trim "$GLIDER_KEY_ALIAS")"
+          export GLIDER_KEY_PASSWORD="$(trim "$GLIDER_KEY_PASSWORD")"
           chmod +x ./gradlew
           ./gradlew --no-daemon :core:test :app:assembleRelease -PversionName="$VERSION" -PversionCode="$VERSION_CODE" 2>&1 | tee "$RUNNER_TEMP/build.log" || {
             # Put Gradle's reason on the run's page, where it can be read without opening the log.
