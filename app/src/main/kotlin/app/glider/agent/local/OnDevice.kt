@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps one on-phone model loaded. Loading takes several seconds, so it stays loaded between
@@ -56,8 +57,13 @@ object OnDeviceEngine {
         runCatching { Engine.setNativeMinLogSeverity(if (BuildConfig.DEBUG) LogSeverity.WARNING else LogSeverity.ERROR) }
     }
 
-    /** The loaded engine for [model], loading it if needed. Call off the main thread. */
-    suspend fun acquire(context: Context, model: LocalModel): Engine = lock.withLock {
+    /**
+     * The loaded engine for [model], loading it if needed. Loading reads gigabytes and can take
+     * minutes on a slow phone, so it always runs on a background thread, whoever calls it.
+     */
+    suspend fun acquire(context: Context, model: LocalModel): Engine = withContext(Dispatchers.IO) { acquireLocked(context, model) }
+
+    private suspend fun acquireLocked(context: Context, model: LocalModel): Engine = lock.withLock {
         idle?.cancel()
         engine?.let { if (loaded == model) return@withLock it }
         closeLocked()
@@ -107,7 +113,7 @@ object OnDeviceEngine {
     /** How fast [model] is on this phone: load time (when not loaded yet) and a short reply. */
     data class Speed(val loadMs: Long?, val replyMs: Long, val backend: String)
 
-    suspend fun speedTest(context: Context, model: LocalModel): Speed {
+    suspend fun speedTest(context: Context, model: LocalModel): Speed = withContext(Dispatchers.IO) {
         val wasLoaded = lock.withLock { loaded == model && engine != null }
         val t0 = SystemClock.uptimeMillis()
         val e = acquire(context.applicationContext, model)
@@ -118,7 +124,7 @@ object OnDeviceEngine {
         } finally {
             releaseLater()
         }
-        return Speed(loadMs, SystemClock.uptimeMillis() - t1, backend)
+        Speed(loadMs, SystemClock.uptimeMillis() - t1, backend)
     }
 
     /** Loads [model] in the background, so the first step does not wait for it. */

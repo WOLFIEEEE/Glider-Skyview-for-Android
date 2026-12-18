@@ -171,6 +171,9 @@ private fun ModelOption(m: LocalModel, selected: Boolean, state: ModelState, pho
                         })
                         LinkButton("Delete", { confirmDelete = true }, color = C.Danger)
                     }
+                    if (testing) {
+                        Text("Loading the model. The first time can take a minute or more.", style = MaterialTheme.typography.bodySmall, color = C.Muted)
+                    }
                     speed?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = C.Body) }
                 }
             }
