@@ -76,7 +76,7 @@ private fun canRecord(context: Context) =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind) -> Unit) {
+fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind, String?) -> Unit) {
     val context = LocalContext.current
     val settings = GliderApp.settings
     var book by remember { mutableStateOf(settings.phrases) }
@@ -87,6 +87,7 @@ fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind) -> Unit) {
     var importing by remember { mutableStateOf(false) }
     var showUnchecked by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
+    var unknown by remember { mutableStateOf(settings.unknown) }
     var message by remember { mutableStateOf<String?>(null) }
     fun save(list: List<Phrase>) {
         book = list
@@ -128,6 +129,38 @@ fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind) -> Unit) {
                 Card(padding = PaddingValues(14.dp)) { Text(trialResult, style = MaterialTheme.typography.bodyMedium, color = C.Ink) }
             }
         } }
+        if (unknown.isNotEmpty()) {
+            item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { SectionLabel("Sentences to teach (${unknown.size})") }
+                    LinkButton("Clear all", { unknown = emptyList(); settings.unknown = emptyList() }, color = C.Danger)
+                }
+                Text(
+                    "She said these, and they were not in the phrasebook. Teach the ones she says often, so Glider does exactly what she means next time.",
+                    style = MaterialTheme.typography.bodySmall, color = C.Body,
+                )
+            } }
+            items(unknown.take(12), key = { "u" + it.text }) { u ->
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(C.Card)
+                        .border(1.dp, C.CardBorder, RoundedCornerShape(18.dp)).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("“${u.text}”", style = MaterialTheme.typography.titleSmall, color = C.Ink)
+                    Text(
+                        (if (u.count > 1) "Said ${u.count} times · " else "") + "Glider: ${u.result}",
+                        style = MaterialTheme.typography.bodySmall, color = C.Muted, maxLines = 2,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LinkButton("Teach", { onEdit(-1, Phrase.Kind.REQUEST, u.text) })
+                        LinkButton("Dismiss", {
+                            unknown = unknown - u
+                            settings.unknown = unknown
+                        }, color = C.Body)
+                    }
+                }
+            }
+        }
         if (!settings.marwariStarterAdded || book.isEmpty()) {
             item {
                 Card(padding = PaddingValues(16.dp)) {
@@ -158,8 +191,8 @@ fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind) -> Unit) {
         }
         item {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("Add a request", { onEdit(-1, Phrase.Kind.REQUEST) }, leading = GliderIcons.Mic, height = 48.dp)
-                SecondaryButton("Add a word", { onEdit(-1, Phrase.Kind.WORD) }, height = 48.dp)
+                PrimaryButton("Add a request", { onEdit(-1, Phrase.Kind.REQUEST, null) }, leading = GliderIcons.Mic, height = 48.dp)
+                SecondaryButton("Add a word", { onEdit(-1, Phrase.Kind.WORD, null) }, height = 48.dp)
             }
         }
         if (book.size > 8) item { GliderField(query, { query = it }, "Find", placeholder = "A word or a meaning") }
@@ -167,12 +200,12 @@ fun PhrasebookScreen(onBack: () -> Unit, onEdit: (Int, Phrase.Kind) -> Unit) {
         val shownRequests = visible(requests)
         item { SectionLabel("Her requests (${requests.size})") }
         if (shownRequests.isEmpty()) item { Text("None yet. Add one, like “भजन सुणा दयो” → Play bhajans on YouTube.", style = MaterialTheme.typography.bodySmall, color = C.Muted) }
-        items(shownRequests, key = { "r${it.index}" }) { (i, p) -> PhraseRow(p) { onEdit(i, p.kind) } }
+        items(shownRequests, key = { "r${it.index}" }) { (i, p) -> PhraseRow(p) { onEdit(i, p.kind, null) } }
 
         val shownWords = visible(words)
         item { SectionLabel("Her words (${words.size})") }
         if (shownWords.isEmpty()) item { Text("None yet. Add one, like “कोनी” = नहीं.", style = MaterialTheme.typography.bodySmall, color = C.Muted) }
-        items(shownWords, key = { "w${it.index}" }) { (i, p) -> PhraseRow(p) { onEdit(i, p.kind) } }
+        items(shownWords, key = { "w${it.index}" }) { (i, p) -> PhraseRow(p) { onEdit(i, p.kind, null) } }
 
         item { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SectionLabel("Keep a copy")
@@ -261,13 +294,13 @@ private val EXAMPLES = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhraseEditScreen(index: Int, kind: Phrase.Kind, onBack: () -> Unit) {
+fun PhraseEditScreen(index: Int, kind: Phrase.Kind, prefill: String? = null, onBack: () -> Unit) {
     val context = LocalContext.current
     val settings = GliderApp.settings
     val book = remember { settings.phrases }
     val original = book.getOrNull(index)
     val editingKind = original?.kind ?: kind
-    var said by remember { mutableStateOf(original?.said ?: emptyList()) }
+    var said by remember { mutableStateOf(original?.said ?: listOfNotNull(prefill?.trim()?.takeIf { it.isNotEmpty() })) }
     var typed by remember { mutableStateOf("") }
     var means by remember { mutableStateOf(original?.means ?: "") }
     var note by remember { mutableStateOf(original?.note ?: "") }
@@ -357,8 +390,16 @@ fun PhraseEditScreen(index: Int, kind: Phrase.Kind, onBack: () -> Unit) {
                 PrimaryButton("Save", {
                     val entry = Phrase(said, means.trim(), editingKind, note.trim(), starter = false, uses = original?.uses ?: 0, lastUsed = original?.lastUsed ?: 0)
                     val list = settings.phrases.toMutableList()
-                    if (original != null && index in list.indices) list[index] = entry else list += entry
+                    // A new entry that means the same as one already there becomes another way of saying it.
+                    val same = if (original == null) list.indexOfFirst { it.kind == entry.kind && it.means.trim().equals(entry.means, ignoreCase = true) } else -1
+                    when {
+                        original != null && index in list.indices -> list[index] = entry
+                        same >= 0 -> list[same] = list[same].copy(said = (list[same].said + said.filter { it !in list[same].said }).takeLast(10), starter = false)
+                        else -> list += entry
+                    }
                     settings.phrases = list
+                    // A taught sentence leaves the "to teach" list.
+                    if (prefill != null) settings.unknown = settings.unknown.filterNot { it.text == prefill }
                     onBack()
                 }, modifier = Modifier.fillMaxWidth(), enabled = said.isNotEmpty() && means.isNotBlank())
                 if (original != null) {

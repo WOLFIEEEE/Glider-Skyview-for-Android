@@ -100,9 +100,11 @@ fun ShortcutsScreen(onBack: () -> Unit) {
     var speed by remember { mutableStateOf(settings.voiceSpeed) }
     var language by remember { mutableStateOf(SpokenLanguage.of(settings.speechLanguage)) }
     var patient by remember { mutableStateOf(settings.patientListening) }
+    var brightnessOk by remember { mutableStateOf(app.glider.agent.access.PhoneControls.canChangeBrightness(context)) }
     var pickLanguage by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         assistant = isAssistant(context) // the user may have just changed it in Android's settings
+        brightnessOk = app.glider.agent.access.PhoneControls.canChangeBrightness(context)
         onPauseOrDispose { }
     }
 
@@ -130,8 +132,22 @@ fun ShortcutsScreen(onBack: () -> Unit) {
                             onClick = { pickLanguage = true },
                         )
                         ListRow(
-                            "Wait longer when I pause", "For people who stop to think mid-sentence", GliderIcons.Pause, divider = false,
+                            "Wait longer when I pause", "For people who stop to think mid-sentence", GliderIcons.Pause,
                             trailing = { GliderSwitch(patient, { patient = it; settings.patientListening = it }, "Wait longer when I pause") },
+                        )
+                        ListRow(
+                            "Brightness by voice",
+                            if (brightnessOk) "On: “brighter” and “dimmer” work" else "Allow it so “brighter” and “dimmer” work",
+                            GliderIcons.Eye,
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + context.packageName)),
+                                    )
+                                }
+                            },
+                            divider = false,
+                            trailing = { Pill(if (brightnessOk) "On" else "Allow", if (brightnessOk) C.SageTint else C.AccentTint, if (brightnessOk) C.SageText else C.AccentText) },
                         )
                     }
                 }

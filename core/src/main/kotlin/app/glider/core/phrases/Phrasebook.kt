@@ -52,10 +52,31 @@ object Phrasebook {
         "kardo" to "kar do", "lagado" to "lagaa do",
     )
 
-    data class Match(val phrase: Phrase, val score: Double, val said: String)
+    /** [said] is the recording that fit; [heard] the sentence (or recognizer guess) that matched it. */
+    data class Match(val phrase: Phrase, val score: Double, val said: String, val heard: String = "")
+
+    /** Below a match but this close, Glider asks "did you mean…?" and learns from a yes. */
+    const val NEAR = 0.62
+
+    /** The best clear match among the recognizer's guesses for one sentence. */
+    fun matchAny(texts: List<String>, book: List<Phrase>): Match? =
+        texts.mapNotNull { t -> match(t, book)?.let { it.copy(heard = t) } }.maxByOrNull { it.score }
+
+    /** A request that is close to one of [texts] but not close enough to run without asking. */
+    fun near(texts: List<String>, book: List<Phrase>): Match? =
+        texts.mapNotNull { t -> best(t, book, NEAR)?.takeIf { it.score < MATCH }?.copy(heard = t) }.maxByOrNull { it.score }
+
+    /** "आपका मतलब है: “भजन सुणा दयो”?", read back in her own words. */
+    fun didYouMean(said: String, language: String?): String =
+        if (language == "Hindi" || language == "Marwari") "आपका मतलब है: “$said”?" else "Did you mean “$said”?"
+
+    /** How alike two sentences are, 0 to 1, for grouping the ones Glider did not know. */
+    fun alike(a: String, b: String): Double = score(tokens(a), tokens(b))
 
     /** The request [text] is, when it clearly fits one; null otherwise. */
-    fun match(text: String, book: List<Phrase>): Match? {
+    fun match(text: String, book: List<Phrase>): Match? = best(text, book, MATCH)
+
+    private fun best(text: String, book: List<Phrase>, threshold: Double): Match? {
         val spoken = tokens(text)
         if (spoken.isEmpty()) return null
         val scored = book.filter { it.kind == Phrase.Kind.REQUEST && it.means.isNotBlank() }
@@ -64,7 +85,7 @@ object Phrasebook {
             }
             .sortedByDescending { it.score }
         val best = scored.firstOrNull() ?: return null
-        if (best.score < MATCH) return null
+        if (best.score < threshold) return null
         val rival = scored.drop(1).firstOrNull { !it.phrase.means.equals(best.phrase.means, ignoreCase = true) }
         return if (rival == null || best.score - rival.score >= LEAD) best else null
     }

@@ -32,6 +32,9 @@ object Contacts {
     fun allowed(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
+    /** The contacts read last, if any, without reading them again (for speech hints). */
+    fun peek(): List<Contact>? = cache?.second
+
     /** Everyone with a phone number, with the user's nicknames; null without the permission. */
     fun all(context: Context): List<Contact>? {
         if (!allowed(context)) return null

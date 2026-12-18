@@ -26,6 +26,8 @@ back | home | recents | notifications | quicksettings
 open "App name" | open "https://example.com"   (open an app by its name, or a web page)
 call "Name" | video call "Name" (call a person from the phone's contacts, by the name the user used)
 message "Name" "text"           (open a chat with that person, with the text written in; then tap Send)
+volume up|down | torch on|off | brightness up|down   (phone controls, done directly with no screen)
+time | date                     (say the time or today's date)
 wait MS                         (max 10000)
 say "short reply"               (shown and spoken aloud to the user)
 ask "question"                  (ask the user something you need, then stop writing; the answer comes next turn)
@@ -73,6 +75,8 @@ open "App name"
 call "Name"
 video call "Name"
 message "Name" "text"
+volume up | volume down | torch on | torch off
+time | date
 wait MS
 say "short reply"
 ask "short question"

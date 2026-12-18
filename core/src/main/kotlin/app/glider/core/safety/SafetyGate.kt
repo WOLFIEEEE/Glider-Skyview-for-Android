@@ -123,6 +123,8 @@ class SafetyGate(
     private fun outsideApps(cmd: Command.Acting, target: Element?, obs: Observation): String? {
         val only = "Glider may only use ${apps.list} (Settings › Apps Glider may use)"
         return when (cmd) {
+            // Volume, torch and brightness belong to no app.
+            is Command.Device -> null
             is Command.Global ->
                 if (cmd.action == GlobalAction.BACK || cmd.action == GlobalAction.HOME) null else "it opens Android's own screens. $only"
             is Command.Open -> if (apps.allowsOpen(cmd.target)) null else "\"${cmd.target.take(40)}\" is not allowed. $only"

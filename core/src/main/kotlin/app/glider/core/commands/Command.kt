@@ -48,6 +48,12 @@ sealed interface Command {
         val contact: Contact? = null,
     ) : Acting
 
+    /** A phone control Glider works directly, with no screen to tap: volume, torch, brightness. */
+    data class Device(val action: DeviceAction, override val source: String) : Acting
+
+    /** Glider says the time or the date, worked out on the phone. */
+    data class Tell(val what: TellWhat, override val source: String) : Command
+
     /** Opens a chat with a contact with [text] written in, ready to send; sending is a separate tap. */
     data class Message(
         val name: String,
@@ -74,6 +80,10 @@ sealed interface Target {
 enum class Direction { UP, DOWN, LEFT, RIGHT }
 
 enum class GlobalAction { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
+
+enum class DeviceAction { VOLUME_UP, VOLUME_DOWN, TORCH_ON, TORCH_OFF, BRIGHTER, DIMMER }
+
+enum class TellWhat { TIME, DATE }
 
 /** How a call is placed. */
 enum class CallVia(val title: String) { PHONE("a normal phone call"), WHATSAPP("WhatsApp") }

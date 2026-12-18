@@ -1,5 +1,7 @@
 package app.glider.core.agent
 
+import app.glider.core.commands.TellWhat
+import app.glider.core.commands.DeviceAction
 import app.glider.core.phrases.Phrasebook
 import app.glider.core.phrases.Phrase
 import app.glider.core.people.ContactMatcher
@@ -75,6 +77,9 @@ sealed interface AgentEvent {
 
     /** The task was one of the person's phrasebook requests: [said] means [meaning]. */
     data class Understood(val said: String, val meaning: String) : AgentEvent
+
+    /** The user said yes to "did you mean…?": [said] is a new way of saying the request that means [meaning]. */
+    data class Learned(val said: String, val meaning: String) : AgentEvent
     data class Observed(val turn: Int, val ms: Long, val app: String, val elements: Int, val secure: Boolean) : AgentEvent
     /** The text sent with this turn's screenshot. */
     data class Planning(val turn: Int, val context: String, val imageBytes: Int) : AgentEvent
@@ -132,6 +137,10 @@ data class PlannerConfig(
     val messageVia: MessageVia? = null,
     /** The person's phrasebook: their requests and words, written by their family. */
     val phrases: List<Phrase> = emptyList(),
+    /** Ask "did you mean…?" for a near phrasebook match (spoken tasks), and learn from a yes. */
+    val askNearMatches: Boolean = false,
+    /** The time of day, for "what time is it?". */
+    val now: () -> java.time.ZonedDateTime = { java.time.ZonedDateTime.now() },
 )
 
 /**
@@ -163,6 +172,12 @@ class Planner(
 
     /** What the user actually said, when a phrasebook request turned it into a task. */
     private var said: String? = null
+
+    /** The recognizer's other guesses for a spoken task. */
+    private var heard: List<String> = emptyList()
+
+    /** What Glider last told the user (the time, the date), for the summary of a quick request. */
+    private var told: String? = null
     private var earlyDoneSentBack = false
 
     /** The user's answers to Glider's questions, trusted like the task. */
@@ -171,7 +186,9 @@ class Planner(
     /** What the user's own words asked for (see [TaskScope]); widened only by their answers. */
     private var scope = TaskScope.NONE
 
-    suspend fun run(task: String): Outcome {
+    /** Runs [task]; [heard] are the speech recognizer's other guesses for it, best first. */
+    suspend fun run(task: String, heard: List<String> = emptyList()): Outcome {
+        this.heard = heard
         val outcome = try {
             runInner(task.trim())
         } catch (e: LlmException) {
@@ -184,8 +201,22 @@ class Planner(
     private suspend fun runInner(task: String): Outcome {
         if (task.isEmpty()) return Outcome.Stopped("Nothing to do.")
         if (ContentFilter.isAdult(task)) return Outcome.Stopped(ContentFilter.REFUSAL)
-        // A request from the person's phrasebook runs what their family wrote it means.
-        val known = Phrasebook.match(task, config.phrases)
+        // A request from the person's phrasebook runs what their family wrote it means. Every guess
+        // the recognizer made counts: the second guess is often the one the family recorded.
+        val texts = (listOf(task) + heard).map(String::trim).filter(String::isNotEmpty).distinct()
+        var known = Phrasebook.matchAny(texts, config.phrases)
+        if (known == null && config.askNearMatches) {
+            Phrasebook.near(texts, config.phrases)?.let { near ->
+                val question = Phrasebook.didYouMean(near.said, config.replyLanguage)
+                onEvent(AgentEvent.Status("Asking you"))
+                val answer = device.ask(question)
+                onEvent(AgentEvent.Questioned(question, answer))
+                if (Answers.isYes(answer)) {
+                    known = near
+                    onEvent(AgentEvent.Learned(task, near.phrase.means))
+                }
+            }
+        }
         known?.let { onEvent(AgentEvent.Understood(task, it.phrase.means)) }
         val meant = known?.phrase?.means?.trim() ?: task
         if (ContentFilter.isAdult(meant)) return Outcome.Stopped(ContentFilter.REFUSAL)
@@ -394,6 +425,16 @@ class Planner(
                     history += "said: \"${parsed.text.take(80)}\""
                 }
                 is Command.Note -> notes += parsed.text
+                is Command.Tell -> {
+                    val text = when (parsed.what) {
+                        TellWhat.TIME -> Telling.time(config.now(), config.replyLanguage)
+                        TellWhat.DATE -> Telling.date(config.now(), config.replyLanguage)
+                    }
+                    told = text
+                    device.say(text)
+                    onEvent(AgentEvent.Said(text))
+                    history += "said: \"${text.take(80)}\""
+                }
                 is Command.Ask -> ask(parsed.text)
                 is Command.Wait -> {
                     delay(parsed.ms)
@@ -523,7 +564,12 @@ class Planner(
         config.messageVia?.let { add("Messages go through ${it.title}.") }
     }
 
-    private fun instantSummary(lines: List<String>): String = "Done: ${lines.joinToString("; ")}"
+    private fun instantSummary(lines: List<String>): String {
+        told?.let { return it }
+        val device = lines.mapNotNull { (CommandParser.parse(it) as? CommandParser.Result.Ok)?.command as? Command.Device }
+        if (device.size == lines.size && device.isNotEmpty()) return device.joinToString(" ") { DEVICE_DONE.getValue(it.action) }
+        return "Done: ${lines.joinToString("; ")}"
+    }
 
     /** A history line as words for the user: 'refused: open "Chrome" (Chrome is not allowed…)' → its reason. */
     private fun plainReason(line: String): String {
@@ -546,12 +592,24 @@ class Planner(
             is Command.Open -> "Opening ${cmd.target.take(40)}"
             is Command.Call -> (if (cmd.video) "Video calling " else "Calling ") + (cmd.contact?.name ?: cmd.name).take(30)
             is Command.Message -> "Writing to ${(cmd.contact?.name ?: cmd.name).take(30)}"
+            is Command.Device -> DEVICE_WORDS.getValue(cmd.action)
         }
     }
 
     companion object {
         /** How the history marks a call or message that waits for the user to pick the person. */
         const val PEOPLE_CHOICE = "choose a person:"
+
+        private val DEVICE_WORDS = mapOf(
+            DeviceAction.VOLUME_UP to "Turning the volume up", DeviceAction.VOLUME_DOWN to "Turning the volume down",
+            DeviceAction.TORCH_ON to "Turning on the torch", DeviceAction.TORCH_OFF to "Turning off the torch",
+            DeviceAction.BRIGHTER to "Making the screen brighter", DeviceAction.DIMMER to "Making the screen dimmer",
+        )
+        private val DEVICE_DONE = mapOf(
+            DeviceAction.VOLUME_UP to "Volume up.", DeviceAction.VOLUME_DOWN to "Volume down.",
+            DeviceAction.TORCH_ON to "The torch is on.", DeviceAction.TORCH_OFF to "The torch is off.",
+            DeviceAction.BRIGHTER to "The screen is brighter.", DeviceAction.DIMMER to "The screen is dimmer.",
+        )
 
         /**
          * Which taps the judge's risk check looks at: taps on things that read like a button or a
@@ -595,7 +653,7 @@ class Planner(
                     ?: (obs.focused?.let { it to null } ?: (null to "no field is focused; use type #N \"text\""))
                 is Command.Clear -> ref(cmd.element)
                 is Command.Enter -> obs.focused to null
-                is Command.Global, is Command.Open, is Command.Call, is Command.Message -> null to null
+                is Command.Global, is Command.Open, is Command.Call, is Command.Message, is Command.Device -> null to null
             }
         }
     }
@@ -617,6 +675,7 @@ object InstantCommands {
             return listOf("notifications")
         }
         call(t, task)?.let { return listOf(it) }
+        control(t)?.let { return listOf(it) }
         val open = Regex("""^(?:open|launch|start) (?:the )?(.+?)(?: app)?$""").find(t)
             // Hindi and Marwari, in Latin letters or Devanagari: "YouTube kholo", "WhatsApp खोल दयो".
             ?: Regex("""^(.+?)(?: app)? (?:kholo|khol do|kholiye|kholna|khol dyo|kholo ni|खोलो|खोल दो|खोलिए|खोलना|खोल दयो|खोलो नी|खोल दीजो)$""").find(t)
@@ -631,6 +690,32 @@ object InstantCommands {
                 return listOf("open \"$shown\"")
             }
         }
+        return null
+    }
+
+    /**
+     * Phone controls and the time, said plainly in English or Hindi: "turn the volume up",
+     * "आवाज़ कम करो", "torch jalao", "कितने बजे हैं". The phrasebook's meanings land here too.
+     */
+    private fun control(t: String): String? {
+        val volume = """(?:the )?(?:volume|sound|आवाज़?|awaa?z|वॉल्यूम)"""
+        val torch = """(?:the )?(?:flashlight|torch|टॉर्च|बत्ती|batti)"""
+        val screen = """(?:the )?(?:screen|brightness|ब्राइटनेस|रोशनी|उजाला|roshni)"""
+        val up = """(?:बढ़ा|बढ़ाओ|बढ़ा दो|बढ़ाइए|तेज़? कर(?:ो| दो)|ऊंची कर(?:ो| दो)|ज़्यादा कर(?:ो| दो)|badhao|badha do|tez karo|tej karo|tez kar do|zyada karo)"""
+        val down = """(?:कम कर(?:ो| दो)|धीमी कर(?:ो| दो)|धीरे कर(?:ो| दो)|घटा(?:ओ| दो)|kam karo|kam kar do|dheemi karo|dhire karo)"""
+        val on = """(?:जला(?:ओ| दो)|चालू कर(?:ो| दो)|ऑन कर(?:ो| दो)|jalao|jala do|on karo|on kar do|chalu karo)"""
+        val off = """(?:बंद कर(?:ो| दो)|बुझा(?:ओ| दो)|ऑफ़? कर(?:ो| दो)|band karo|band kar do|bujhao|off karo)"""
+        val rules = listOf(
+            "volume up" to listOf("""^(?:turn $volume up|turn up $volume|$volume up|louder|make it louder|increase $volume|raise $volume)$""", """^$volume $up$"""),
+            "volume down" to listOf("""^(?:turn $volume down|turn down $volume|$volume down|quieter|softer|make it quieter|lower $volume|decrease $volume)$""", """^$volume $down$"""),
+            "torch on" to listOf("""^(?:turn on $torch|turn $torch on|switch on $torch|$torch on)$""", """^$torch $on$"""),
+            "torch off" to listOf("""^(?:turn off $torch|turn $torch off|switch off $torch|$torch off)$""", """^$torch $off$"""),
+            "brightness up" to listOf("""^(?:make $screen brighter|$screen brighter|brightness up|increase (?:the )?brightness|turn up (?:the )?brightness)$""", """^$screen $up$"""),
+            "brightness down" to listOf("""^(?:make $screen dimmer|$screen dimmer|brightness down|decrease (?:the )?brightness|lower (?:the )?brightness|turn down (?:the )?brightness)$""", """^$screen $down$"""),
+            "time" to listOf("""^(?:what time is it(?: now)?|what's the time|tell me the time|say what time it is(?: now)?|the time|time)$""", """^(?:कितने बजे (?:हैं|है)|टाइम क्या (?:हुआ|है)|समय क्या (?:हुआ|है)|kitne baje (?:hain|hai)|time kya (?:hua|hai))$"""),
+            "date" to listOf("""^(?:what(?:'s| is) the date(?: today)?|what's today's date|today's date|what day is it(?: today)?|say today's date(?: and day)?)$""", """^(?:आज क्या तारीख है|आज कौन सा दिन है|आज कौनसा दिन है|aaj kya tareekh hai|aaj kaun sa din hai)$"""),
+        )
+        for ((line, patterns) in rules) if (patterns.any { Regex(it).matches(t) }) return line
         return null
     }
 

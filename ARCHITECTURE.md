@@ -420,6 +420,30 @@ may use: …" and the call and message preferences into every context, in both p
   so stored transcripts look like what Glider will hear; it warns when a recording already
   sounds like a request with a different meaning.
 
+## Hearing better, learning, and phone controls
+
+* `SpeechInput` asks for `MAX_GUESSES` (5) results and keeps them (`guessesFor(task)`); on
+  Android 13+ it passes up to 100 `EXTRA_BIASING_STRINGS`: phrasebook phrases (most used first),
+  nicknames and contact names already read (`Contacts.peek`; `AgentController.prewarm` reads them
+  in the background). `AgentController` hands the guesses to `Planner.run(task, heard)`, and
+  `Phrasebook.matchAny` tries them all.
+* With `PlannerConfig.askNearMatches` (spoken tasks), a best fit between `Phrasebook.NEAR` (0.62)
+  and `MATCH` (0.82), clearly ahead of other meanings, is asked about with `device.ask` ("आपका
+  मतलब है: “…”?" for Hindi and Marwari, else English); `Answers.isYes` (हाँ, जी, हुकम, yes…, and
+  never with a no word) runs it and emits `AgentEvent.Learned`, which adds the sentence to that
+  request (`SettingsStore.learnPhrase`, at most 10 ways).
+* `SettingsStore.noteUnknown` keeps spoken sentences the phrasebook did not know (when there is
+  a phrasebook): counted, merged when `Phrasebook.alike` ≥ 0.9, the 40 most asked, with Glider's
+  result. The Phrasebook screen lists them with Teach (editor prefilled; a meaning that already
+  exists merges into that request) and Dismiss.
+* `Command.Device` (`volume up|down`, `torch on|off`, `brightness up|down`) runs through the gate
+  (allowed, even when apps are limited) and `PhoneControls`: `AudioManager` music stream two steps,
+  `CameraManager.setTorchMode` on the back camera's flash, and `Settings.System` brightness ±64 in
+  manual mode, only with `WRITE_SETTINGS` granted. `Command.Tell` (`time`, `date`) is spoken by
+  the planner from `Telling` (Hindi phrasing with सवा/साढ़े/डेढ़/ढाई/पौने for Hindi and Marwari).
+  `InstantCommands.control` maps English and Hindi phrasings, and the starter phrasebook's
+  meanings, to these lines, so they need no model.
+
 ## Settings for families (`ui/ControlScreens.kt`, `ui/WakeScreen.kt`)
 
 Show on screen (`applyOnScreen`: the bubble, and `FLAG_REQUEST_ACCESSIBILITY_BUTTON` toggled
@@ -648,6 +672,7 @@ Power cannot be used, and has **Try it now**.
 | Nobody, with the on-phone model | task, screens and answers stay on the phone | always |
 | The model the user chose | names of up to 3 contacts that fit a spoken name | only when several fit |
 | The model the user chose | phrasebook entries that fit the task, as text | while a task runs, if there is a phrasebook |
+| Nobody: `unknown` in app-private storage | spoken sentences the phrasebook did not know | until taught, dismissed or cleared |
 | alphacephei.com | a download request for a pinned "Hey Glider" model | only when the user downloads one |
 | Nobody ("Hey Glider") | audio stays in memory 0.1 s at a time; only the name's phrases can be recognized | while it is on |
 | Nobody | anything | when no task runs |

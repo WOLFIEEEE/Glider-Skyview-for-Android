@@ -1,5 +1,8 @@
 package app.glider.agent.voice
 
+import app.glider.core.phrases.Phrase
+import app.glider.agent.people.Contacts
+import android.os.Build
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -36,6 +39,7 @@ class SpeechInput(
 
             override fun onResults(results: Bundle?) {
                 onListening(false)
+                lastHeard = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty().map { it.trim() }.filter { it.isNotEmpty() }
                 val text = first(results)
                 if (text.isNullOrBlank()) onError("Didn’t catch that. Try again, a little closer to the phone.") else onFinal(text)
             }
@@ -64,7 +68,8 @@ class SpeechInput(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+            // Several guesses: the phrasebook checks them all, and the second is often the right one.
+            .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, MAX_GUESSES)
         if (GliderApp.settings.patientListening) {
             // For people who pause while they think: wait longer before deciding they have finished.
             intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_500L)
@@ -74,6 +79,12 @@ class SpeechInput(
         SpokenLanguage.of(GliderApp.settings.speechLanguage)?.let {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it.listenAs)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, it.listenAs)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            // Android 13+: tell the recognizer what this person is likely to say. Recognizers that
+            // support it hear these phrases and names far more reliably; others ignore the hint.
+            val hints = expected()
+            if (hints.isNotEmpty()) intent.putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(hints))
         }
         r.startListening(intent)
     }
@@ -89,5 +100,28 @@ class SpeechInput(
 
     fun destroy() {
         recognizer?.destroy()
+    }
+
+    companion object {
+        const val MAX_GUESSES = 5
+        private const val MAX_HINTS = 100
+
+        /** Every guess of the last result, best first. */
+        @Volatile private var lastHeard: List<String> = emptyList()
+
+        /** The recognizer's guesses for [task], when it is the text it last heard; else none. */
+        fun guessesFor(task: String): List<String> = lastHeard.takeIf { it.firstOrNull() == task.trim() }.orEmpty()
+
+        /** Phrasebook requests and words, nicknames, then contact names (already read), up to [MAX_HINTS]. */
+        private fun expected(): List<String> {
+            val s = GliderApp.settings
+            val book = s.phrases.sortedByDescending { it.uses }
+            val out = LinkedHashSet<String>()
+            book.filter { it.kind == Phrase.Kind.REQUEST }.flatMap { it.said }.forEach { out += it }
+            book.filter { it.kind == Phrase.Kind.WORD }.flatMap { it.said }.forEach { out += it }
+            s.nicknames.forEach { out += it.nick; out += it.contactName }
+            Contacts.peek().orEmpty().forEach { out += it.name }
+            return out.filter { it.isNotBlank() && it.length <= 60 }.take(MAX_HINTS)
+        }
     }
 }

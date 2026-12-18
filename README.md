@@ -228,6 +228,26 @@ Matching is forgiving: the recognizer may write "भजन सुना दि�
 word in two, and it still matches; a sentence that is not close enough to a saved request goes to
 the AI, with her relevant words attached.
 
+**It gets better as she uses it:**
+
+* **Glider hears her better.** It asks the phone's recognizer for up to five guesses of what she
+  said and checks all of them against her phrasebook; on Android 13 and later it also tells the
+  recognizer which phrases and family names to expect.
+* **"आपका मतलब है: …?"** When something she says is close to a saved request but not close
+  enough, Glider reads her own phrase back and asks. A "हाँ", "जी" or "हुकम" runs it and saves
+  her new wording, so it matches straight away next time; "ना" or "कोनी" leaves it to the AI.
+* **Sentences to teach.** Spoken sentences the phrasebook did not know are kept on the phone,
+  counted, with what Glider did. In the Phrasebook, tap **Teach** to turn one into a request (it
+  joins an existing request when the meaning is the same), or **Dismiss** it.
+
+### Phone controls without the AI
+
+"Volume up/down", "torch on/off", "brightness up/down" (once you allow **Brightness by voice** in
+Voice and shortcuts), "what time is it" and "what's the date" are done by Glider itself, in under
+a second and without internet, in English, Hindi ("आवाज़ कम करो", "टॉर्च जला दो", "कितने बजे हैं")
+or through the phrasebook. The time is said the way people say it: "अभी शाम के पौने चार बजे
+हैं।"
+
 ## For families and older users
 
 Glider can be set up by a son, daughter or carer for someone who finds phones hard.
@@ -280,6 +300,7 @@ special low-power chip that only built-in assistants may use.
 | The model you chose | the names of up to three contacts that fit a name you said, so it can ask which one | only when a call or message fits several people |
 | Nobody (contacts) | your contacts are read on the phone to find who you mean; no copy is kept | only for a call or message by name |
 | The model you chose | phrasebook entries that fit the task (her words and requests, as text) | while a task runs, if you made a phrasebook |
+| Nobody (kept on your phone) | spoken sentences the phrasebook did not know, for you to teach | until you teach, dismiss or clear them |
 | alphacephei.com | a request for the "Hey Glider" speech model; nothing about you | only when you download it |
 | Nobody ("Hey Glider") | listening for the name happens on the phone; nothing is recorded or sent | while "Hey Glider" is on |
 | Nobody (kept on your phone) | your last 30 tasks and their steps | until you clear them or uninstall |

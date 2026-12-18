@@ -88,6 +88,17 @@ object CommandParser {
                 if (text.isEmpty()) err("note needs \"text\"") else ok(Command.Note(text, line))
             }
             "done", "finish", "finished", "complete" -> ok(Command.Done(quotedOrRest(rest, dropRefs = false), line))
+            "volume", "torch", "flashlight", "brightness" -> {
+                val word = rest.firstOrNull { !it.quoted }?.text?.lowercase()?.trimEnd('.', ',')
+                val action = when (verb) {
+                    "volume" -> when (word) { "up" -> DeviceAction.VOLUME_UP; "down" -> DeviceAction.VOLUME_DOWN; else -> null }
+                    "brightness" -> when (word) { "up" -> DeviceAction.BRIGHTER; "down" -> DeviceAction.DIMMER; else -> null }
+                    else -> when (word) { "on" -> DeviceAction.TORCH_ON; "off" -> DeviceAction.TORCH_OFF; else -> null }
+                }
+                if (action == null) err("$verb needs ${if (verb == "volume" || verb == "brightness") "up or down" else "on or off"}") else ok(Command.Device(action, line))
+            }
+            "time" -> ok(Command.Tell(TellWhat.TIME, line))
+            "date" -> ok(Command.Tell(TellWhat.DATE, line))
             "call", "phone", "dial", "videocall" -> {
                 val name = rest.firstOrNull { it.quoted }?.text?.trim().orEmpty()
                 val words = rest.filter { !it.quoted }.map { it.text.lowercase().trim(',', '.') }

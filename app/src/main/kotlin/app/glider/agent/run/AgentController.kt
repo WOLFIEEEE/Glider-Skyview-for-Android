@@ -1,5 +1,7 @@
 package app.glider.agent.run
 
+import app.glider.agent.voice.SpeechInput
+import app.glider.agent.people.Contacts
 import app.glider.agent.people.AppChoice
 import app.glider.agent.voice.SpokenLanguage
 import android.os.SystemClock
@@ -63,6 +65,10 @@ object AgentController {
         private set
     @Volatile private var startedAt = 0L
 
+    /** The task was spoken, and whether the phrasebook understood it. */
+    private var spoken = false
+    private var understood = false
+
     // The record of the task that is running.
     private var taskId = 0L
     private var model = ""
@@ -82,6 +88,8 @@ object AgentController {
      */
     fun prewarm() {
         val settings = GliderApp.settings
+        // Contact names help the speech recognizer (as hints) and calls by name: read them early.
+        scope.launch(Dispatchers.IO) { runCatching { Contacts.all(GliderApp.instance) } }
         val cfg = settings.providerConfig()
         if (cfg.kind == ProviderKind.DEMO) return
         if (cfg.kind == ProviderKind.ON_DEVICE) return OnDeviceEngine.prepare(GliderApp.instance, LocalModel.of(cfg.model))
@@ -200,14 +208,18 @@ object AgentController {
             callVia = settings.callVia,
             messageVia = settings.messageVia,
             phrases = settings.phrases,
+            askNearMatches = byVoice,
         )
+        val heard = if (byVoice) SpeechInput.guessesFor(task) else emptyList()
+        spoken = byVoice
+        understood = false
         job = scope.launch {
             service.overlay.showRun(task)
             service.awaitOwnWindowsGone()
             val device = AndroidDevice(service)
             val planner = Planner(provider, device, gate, config, onEvent = ::onEvent, judge = judge)
             val outcome = try {
-                planner.run(task)
+                planner.run(task, heard)
             } catch (e: CancellationException) {
                 Outcome.Stopped(stopReason ?: "You stopped the task.")
             } catch (e: Exception) {
@@ -247,6 +259,10 @@ object AgentController {
         val duration = SystemClock.uptimeMillis() - startedAt
         val task = _state.value.task
         GliderApp.history.save(TaskRecord(taskId, task, model, duration, status, message, steps.toList(), log.toList()))
+        // A spoken sentence the phrasebook did not know: keep it (on the phone) for the family to teach.
+        if (spoken && !understood && GliderApp.settings.phrases.isNotEmpty()) {
+            GliderApp.settings.noteUnknown(task, if (status == TaskStatus.DONE) message else "$title: $message")
+        }
         _state.value = State(running = false, task = task, status = "Ready", step = 0, taskId = taskId)
         service.overlay.finish(FinishInfo(status, title, message, taskId, duration))
         // Say how it ended, unless the user stopped it themselves.
@@ -285,6 +301,11 @@ object AgentController {
                 step(StepKind.SAY, "Understood from the phrasebook", "“${e.said}” → ${e.meaning}")
                 overlay?.status("Understood: ${e.meaning.take(40)}", s.step + 1)
                 GliderApp.settings.recordPhraseUse(e.said, e.meaning)
+                understood = true
+            }
+            is AgentEvent.Learned -> {
+                note("  learned: \"${e.said}\" also means \"${e.meaning}\"")
+                GliderApp.settings.learnPhrase(e.said, e.meaning)
             }
             is AgentEvent.Acted -> {
                 val line = StepWords.redact(e.line, e.target)

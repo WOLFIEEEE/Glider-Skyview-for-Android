@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Brighter" and "dimmer" by voice, only once the user allows "Modify system settings". -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
 
     <!-- `open "App name"` looks up launchable apps; speech uses the system recognizer and voice. -->
     <queries>

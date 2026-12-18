@@ -213,6 +213,38 @@ class SettingsStore(context: Context) {
         get() = prefs.getBoolean("marwari_starter", false)
         set(v) = prefs.edit().putBoolean("marwari_starter", v).apply()
 
+    /** Adds [said] as another way of saying the request that means [meaning] (after a yes to "did you mean…?"). */
+    fun learnPhrase(said: String, meaning: String) {
+        val list = phrases
+        val i = list.indexOfFirst { it.kind == Phrase.Kind.REQUEST && it.means == meaning }
+        if (i < 0 || said.isBlank() || said in list[i].said) return
+        phrases = list.toMutableList().also { it[i] = it[i].copy(said = (it[i].said + said.trim()).takeLast(10)) }
+    }
+
+    /** Spoken sentences the phrasebook did not know, most asked first: for the family to teach. On the phone only. */
+    var unknown: List<Unknown>
+        get() = runCatching {
+            val arr = JSONArray(prefs.getString("unknown", "[]"))
+            (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Unknown(o.getString("text"), o.optInt("count", 1), o.optLong("last"), o.optString("result")) } }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val arr = JSONArray()
+            v.forEach { arr.put(JSONObject().put("text", it.text).put("count", it.count).put("last", it.lastAt).put("result", it.result)) }
+            prefs.edit().putString("unknown", arr.toString()).apply()
+        }
+
+    /** Counts [text]; a sentence much like one already kept counts for that one. Keeps the 40 most asked. */
+    fun noteUnknown(text: String, result: String) {
+        val t = text.trim()
+        if (t.isEmpty()) return
+        val list = unknown.toMutableList()
+        val i = list.indexOfFirst { app.glider.core.phrases.Phrasebook.alike(it.text, t) >= 0.9 }
+        val now = System.currentTimeMillis()
+        if (i >= 0) list[i] = list[i].copy(count = list[i].count + 1, lastAt = now, result = result.take(160))
+        else list += Unknown(t.take(200), 1, now, result.take(160))
+        unknown = list.sortedWith(compareByDescending<Unknown> { it.count }.thenByDescending { it.lastAt }).take(40)
+    }
+
     /** Counts a use of the request the planner understood, so the most used come first. */
     fun recordPhraseUse(said: String, meaning: String) {
         val list = phrases
@@ -285,6 +317,9 @@ class SettingsStore(context: Context) {
     fun providerConfig(kind: ProviderKind = providerKind) =
         ProviderConfig(kind, model(kind), apiKey(kind), baseUrl(kind))
 }
+
+/** A spoken sentence the phrasebook did not know, how often it was said, and what Glider did. */
+data class Unknown(val text: String, val count: Int, val lastAt: Long, val result: String)
 
 /** A name the user calls someone by, tied to a contact. */
 data class Nickname(val nick: String, val contactId: String, val contactName: String)

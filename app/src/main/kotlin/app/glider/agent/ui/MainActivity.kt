@@ -36,7 +36,7 @@ sealed interface Route {
     data object Wake : Route
     data object FamilyLock : Route
     data object Phrasebook : Route
-    data class PhraseEdit(val index: Int, val kind: app.glider.core.phrases.Phrase.Kind) : Route
+    data class PhraseEdit(val index: Int, val kind: app.glider.core.phrases.Phrase.Kind, val prefill: String? = null) : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -140,8 +140,8 @@ class MainActivity : ComponentActivity() {
             Route.People -> PeopleScreen(onBack = { pop() })
             Route.Wake -> WakeScreen(onBack = { pop() })
             Route.FamilyLock -> FamilyLockScreen(onBack = { pop() })
-            Route.Phrasebook -> PhrasebookScreen(onBack = { pop() }, onEdit = { i, k -> push(Route.PhraseEdit(i, k)) })
-            is Route.PhraseEdit -> PhraseEditScreen(r.index, r.kind, onBack = { pop() })
+            Route.Phrasebook -> PhrasebookScreen(onBack = { pop() }, onEdit = { i, k, text -> push(Route.PhraseEdit(i, k, text)) })
+            is Route.PhraseEdit -> PhraseEditScreen(r.index, r.kind, r.prefill, onBack = { pop() })
             Route.Model -> ModelScreen(onBack = { pop() })
             Route.Checker -> CheckerScreen(onBack = { pop() })
             Route.Shortcuts -> ShortcutsScreen(onBack = { pop() })

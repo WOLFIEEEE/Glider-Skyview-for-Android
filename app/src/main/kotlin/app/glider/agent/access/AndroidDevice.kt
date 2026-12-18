@@ -190,6 +190,7 @@ class AndroidDevice(
                 val who = cmd.contact ?: return ExecResult.fail("no contact chosen")
                 Calls.call(service, who, cmd.video, cmd.via ?: CallVia.PHONE)
             }
+            is Command.Device -> PhoneControls.run(service, cmd.action)
             is Command.Message -> {
                 val who = cmd.contact ?: return ExecResult.fail("no contact chosen")
                 Calls.message(service, who, cmd.text, cmd.via ?: MessageVia.WHATSAPP)
