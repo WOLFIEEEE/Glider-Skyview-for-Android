@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cleartext only so a model server on your own network (Ollama, LM Studio) works.
+     Glider refuses to send an API key over http to a public address. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

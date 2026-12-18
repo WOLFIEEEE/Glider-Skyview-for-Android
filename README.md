@@ -1,0 +1,258 @@
+# Glider
+
+[![ci](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml/badge.svg)](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/actions/workflows/ci.yml)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+
+**Tell your Android phone what to do.** Glider looks at the screen and taps, types and scrolls
+for you, using the AI model you choose with your own API key.
+
+> **Status: early alpha (0.1).** It works end to end on test devices, but its accuracy with real
+> models has not been measured yet. Expect rough edges, and watch what it does.
+
+Glider is open source (Apache 2.0) and is **not on Google Play**: Play's rules do not allow apps
+that use Android's accessibility features to act on their own, which is exactly what Glider does.
+You install it from this repository's releases instead.
+
+| | | | |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/screenshots/home.png" width="200" alt="Home: a task box, suggestions and recent tasks"> | <img src="docs/screenshots/listening.png" width="200" alt="The listening screen: a glowing circle that follows your voice"> | <img src="docs/screenshots/working.png" width="200" alt="The working pill at the top of the screen, with Stop"> | <img src="docs/screenshots/confirm.png" width="200" alt="A confirmation sheet before Glider opens the dialer"> |
+| Say or type a task | It listens | It works, you can stop it | It asks before risky steps |
+| <img src="docs/screenshots/question.png" width="200" alt="Glider asking which search term to use"> | <img src="docs/screenshots/steps.png" width="200" alt="Every step of a task in plain words"> | <img src="docs/screenshots/settings-safety.png" width="200" alt="Safety settings: asks for messages and calls, what is always asked, what is never done"> | <img src="docs/screenshots/voice-and-shortcuts.png" width="200" alt="Voice and shortcut settings"> |
+| It asks when unclear | Every step, in plain words | Your safety choices | Its voice and shortcuts |
+
+More in [docs/screenshots](docs/screenshots), including first run and a tablet.
+
+## What it does
+
+* **Works in any app.** Say or type a task from Glider's floating bubble, for example "Turn on
+  dark mode", "Open WhatsApp and message Mom I'm on my way" or "Find the cheapest flight to Lisbon
+  next Friday".
+* **Your model, your key.** Anthropic, OpenAI, Google Gemini, OpenRouter, or your own server
+  (Ollama, LM Studio). You pay the provider directly; Glider has no account and no server.
+* **Never pays, never deletes, no adult content.** Glider refuses to pay, buy, order or move
+  money, to act inside payment and banking apps, to delete, erase or uninstall anything, and
+  anything sexual or explicit.
+* **Asks before messages and calls, or not: your choice.** By default it asks before it sends or
+  calls. Turn those asks off and it sends and calls without asking, but only when you asked it to.
+  Passwords, account changes, permissions and installs always ask.
+* **Talks with you.** It answers out loud and, when your request is unclear, asks you a short
+  question ("Which John?", "What should the message say?") and listens for the answer.
+* **You stay in control.** Tap **Stop**, press **Volume Down twice**, or just touch the screen.
+* **Private by design.** Nothing is sent when no task runs. Password fields are never read.
+  No analytics, no tracking.
+* **Fast.** It taps while the model is still writing, skips the model for simple commands, and
+  checks whether the task is done alongside each step.
+
+## How it works
+
+Each step, Glider takes a screenshot and reads the list of buttons and fields on screen, sends
+them with your task to your model, and carries out the commands the model writes back, one line
+at a time (`tap #4`, `type #2 "hello"`, `scroll down`, `open "WhatsApp"`). Every command passes a
+safety gate before it runs. The design, inspired by the open-source desktop agent
+[Freefall](https://github.com/walidboulanouar/freefall), is described in
+[ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Install
+
+Requires Android 11 or later.
+
+1. Download `glider-<version>.apk` from this repository's **Releases** page. (Until the first
+   release is published, [build it from source](#build-from-source).)
+2. Optional, recommended: check that it is the real APK. The `.sha256` file next to it has its
+   checksum, and the signing certificate's SHA-256 is:
+   ```
+   45:9F:88:2E:48:1F:5D:C8:03:B4:54:19:A2:F5:87:54:5E:88:35:6B:04:52:18:4F:4E:75:D6:A8:4C:B8:54:5C
+   ```
+   [AppVerifier](https://github.com/soupslurpr/AppVerifier) can compare it for you, and
+   [Obtainium](https://github.com/ImranR98/Obtainium) can install updates from the releases page.
+3. Open the APK and allow your browser or file manager to install it.
+4. Open Glider and tap **Open Accessibility settings**, then turn on **Glider agent**.
+   On Android 13 and later, Android first blocks this for apps installed outside the Play Store:
+   open **App info** for Glider (Glider has a button for it), tap **⋮**, choose **Allow restricted
+   settings**, and try again.
+5. Optional: allow the microphone to talk to Glider.
+
+On phones with Android 17.2's **Advanced Protection** mode turned on, Android blocks apps like
+Glider from the accessibility features it needs.
+
+## Set up a model
+
+Glider does not include any model or key. You add your own key in the app, under
+**Choose a model**:
+
+| Provider | Get a key from | Default model |
+|---|---|---|
+| Anthropic | the Anthropic (Claude) Console | `claude-haiku-5-5` |
+| OpenAI | the OpenAI platform | `gpt-6-luna` |
+| Google Gemini | Google AI Studio | `gemini-3.1-flash-lite` |
+| OpenRouter | openrouter.ai (one key, many models) | `anthropic/claude-haiku-5.5` |
+| Ollama or LM Studio | your own computer, no key | any vision model |
+
+* Your key is encrypted on your phone with a key held by Android's Keystore. It is sent only to
+  the provider it belongs to, and never over plain `http://` except to a server on your own
+  network.
+* The defaults are fast models, because a task takes several model calls. You can pick a bigger
+  model (for example `claude-opus-5-5`) in the same screen.
+* Before the first task, Glider shows exactly what it will send and to whom, and asks you to agree.
+* **Demo** needs no key and no network: it opens Settings and scrolls, to check that Glider can see
+  and act on your phone.
+
+## Using Glider
+
+* The first time you open Glider, three short steps turn it on, pick your model and key, and show
+  what leaves your phone.
+* **Tap the bubble** (the paper plane at the edge of the screen) in any app, type a task and press
+  **Enter** or the arrow. **Hold the bubble** to speak instead. You can drag the bubble up and down.
+  Glider's own screens have the same task box, with suggestions.
+* **Talk without touching the screen.** Hold **Volume Up** for half a second (or choose *press
+  Volume Up twice*). The screen dims, a glowing circle in the middle shows Glider is listening and
+  grows with your voice, your words appear as you speak, and the task starts when you stop. A short
+  press still changes the volume. This works while the screen is on and unlocked, and not during
+  calls or while a task runs. Other ways to start listening, under **Settings › Voice and
+  shortcuts**:
+  * Android's **accessibility shortcut** (hold both volume keys for 3 seconds) or the
+    **accessibility button**, once you assign them to Glider agent in Android's settings;
+  * the **assistant gesture** (hold Power on phones set up for it, swipe up from a bottom corner,
+    or hold Home), once you make Glider your digital assistant app in Android's default apps. This
+    replaces Google Assistant or Gemini for those gestures.
+  * Double-pressing **Power** is not possible: Android keeps it for the camera or wallet.
+* While it works, a dark pill at the top shows the step it is on, what it is doing and anything it
+  says to you, with **Stop**.
+* When a step needs your OK, a sheet slides up from the bottom: which app, what Glider is about
+  to do (for a message, the text it typed), why it asks, and a button named for the action
+  (**Send**, **Continue**…) next to **Stop task**. Stop task, or no answer in 30 seconds, stops the
+  task.
+* When something is unclear, Glider asks you a question: it says it (if it is talking back), shows
+  it on the listening screen, and listens; you can also type the answer, or stop the task. Your
+  answer counts like the task itself.
+* **Glider's voice** (Settings › Voice and shortcuts): it talks back when you spoke to it (the
+  default), always, or never, at the speed you choose. It uses your phone's own text-to-speech and
+  picks a voice for the language of each reply; music gets quieter while it speaks, and it stays
+  silent during calls.
+* **To stop:** tap **Stop**, press **Volume Down twice**, or touch the screen.
+* When a task ends, a short message says how it went, with **View steps**. Glider keeps your last
+  30 tasks **on this phone only**, each with every step in plain words, how long it took and a log
+  for developers. You can run a task again, share its steps, or clear them all under
+  **Settings › What leaves your phone**. Text typed into password fields is never kept.
+
+## Privacy: what leaves your phone
+
+| Sent to | What | When |
+|---|---|---|
+| The model you chose | screenshots, the labels of on-screen controls (never password values), your task and the steps so far | while a task runs |
+| Jev, only if you turn it on | the same as text only, never screenshots | while a task runs |
+| Your phone's speech recognizer | your voice | only while Glider is listening (the glowing circle, or the mic button) |
+| Your phone's text-to-speech | Glider's replies, to read them aloud | only while a task talks back |
+| Nobody (kept on your phone) | your last 30 tasks and their steps | until you clear them or uninstall |
+| Anyone | anything | never, when no task runs |
+
+Apps that block screenshots, like most banking apps, appear black to Glider. There is no Glider
+server, telemetry, analytics or crash reporting.
+
+## Safety
+
+The model is told to be careful, but the rules are enforced in code, whatever the model writes:
+
+* **Always refused, whatever the settings:** paying, buying, ordering, subscribing, moving money;
+  any action inside payment and banking apps (opening one is fine); deleting, erasing,
+  uninstalling, clearing chats or data, deactivating accounts; anything sexual or explicit (tasks,
+  answers, typed text, links and buttons); acting on Glider's own controls or on protected system
+  settings (accessibility, developer options, device admin, unknown sources, factory reset,
+  Glider itself); unusual link types. Glider also never asks you for a password, PIN, one-time
+  code or card number.
+* **Asks first, unless you turn that ask off** (Settings › Safety): sending messages and posts
+  (Send buttons, the keyboard's Enter key in a chat, typed line breaks), and calls and video calls.
+  With an ask off, Glider sends or calls **only when your own words asked for it**, in the task or
+  in an answer to its question; a message or call suggested by something on screen still asks.
+  This is what stops a web page or a chat message from making Glider send things for you.
+* **Always asks first:** typing into password fields, signing out or changing a password,
+  permission dialogs and terms, installing or updating apps, blocking, reporting or leaving.
+* Phone numbers open in the dialer only; you press call yourself.
+* The word lists cover English and some words of Hindi, Spanish, Portuguese, French, German and
+  Indonesian. With Jev or the fast model as checker, buttons in any language are checked too.
+
+Details: [ARCHITECTURE.md, Safety model](ARCHITECTURE.md#safety-model).
+
+## Fast checker: Jev (optional)
+
+Under **Fast checker**, Glider can use [Jev](https://openrouter.ai/docs/guides/community/jev),
+TypeSafe's decision model, through OpenRouter or TypeSafe. Jev answers yes/no questions in about
+0.2–0.5 s. Glider uses it to check whether the task is done, and to look at taps on buttons its
+word list does not recognize, in any language, adding an ask when they look like send, delete, pay
+and so on. It can only add asks, never remove them, and it receives text only, never screenshots.
+Its accuracy on phone tasks has not been measured yet.
+
+## Build from source
+
+You need JDK 17 or later and the Android SDK with platform 37 (Android Studio provides both).
+
+```
+git clone https://github.com/WOLFIEEEE/Glider---Skyview-for-Android.git
+cd Glider---Skyview-for-Android
+./gradlew :core:test            # about 80 unit tests, no phone needed
+./gradlew :app:assembleDebug    # app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+On Windows, use `gradlew.bat`. To check a phone or emulator end to end without a key, choose
+**Demo** as the model and give Glider the task `selftest` (or `selftest question` to try a
+question). Debug builds log each step's model
+context and timings: `adb logcat -s Glider GliderTiming`.
+
+## Contributing
+
+Issues and pull requests are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) has the details. Before
+opening a pull request:
+
+* run `./gradlew :core:test` and, for device-side changes, the `selftest` task on a phone or
+  emulator;
+* keep the safety and privacy rules in [CLAUDE.md](CLAUDE.md#rules-that-must-not-be-broken):
+  changes to the safety gate, judges, providers or settings need a test that shows the safe
+  behavior still holds;
+* update [ARCHITECTURE.md](ARCHITECTURE.md) and this README when behavior changes.
+
+If you use Claude Code or another AI assistant, [CLAUDE.md](CLAUDE.md) is written for it.
+
+## Security
+
+Glider controls a phone, so security reports matter. Please report vulnerabilities privately
+through GitHub's **Report a vulnerability** button on this repository's Security tab, not in a
+public issue. [SECURITY.md](SECURITY.md) says what counts and what to include.
+
+## Releasing (maintainers)
+
+Releases are signed with a key that never enters the repository.
+
+* **Locally:** `app/build.gradle.kts` reads `~/.glider-signing/keystore.properties` (or the file
+  that `GLIDER_SIGNING_PROPERTIES` names) with `storeFile`, `storePassword`, `keyAlias` and
+  `keyPassword`. `./gradlew :app:assembleRelease` then builds a signed, shrunk APK (about 2.5 MB).
+  Without a key it stops with instructions. Keep
+  `app/build/outputs/mapping/release/mapping.txt` for each published version.
+* **On GitHub:** pushing a tag like `v0.2.0` runs [`release.yml`](.github/workflows/release.yml):
+  tests, a signed APK whose version code comes from the tag, a `.sha256` file and a GitHub
+  release. It needs four repository secrets: `GLIDER_KEYSTORE_BASE64` (the keystore file as
+  base64), `GLIDER_KEYSTORE_PASSWORD`, `GLIDER_KEY_ALIAS` and `GLIDER_KEY_PASSWORD`. In PowerShell:
+  ```
+  [Convert]::ToBase64String([IO.File]::ReadAllBytes("$env:USERPROFILE\.glider-signing\glider-release.jks")) | Set-Clipboard
+  ```
+* **Keep the key backed up.** Android installs updates only when they are signed with the same
+  key. Forks must use their own key, so their certificate fingerprint differs from the one above.
+
+## Status and roadmap
+
+Verified on an Android 11 emulator, on small, normal and tablet screen sizes, in landscape and
+with large text: first run, a question answered by typing, Glider's voice starting, every
+shortcut (hold and double-press Volume Up,
+the accessibility shortcut and button, the assistant gesture) and the listening screen up to
+speech recognition, the bubble and prompt, reading the screen, opening
+apps, tapping, typing, scrolling, going back, the confirmation sheet, the done check, task history,
+and stopping with Stop and by touch, in debug and shrunk release builds. Not yet verified: real model and Jev calls, voice, Volume Down, and many real phones.
+
+Next: measuring accuracy on a fixed set of phone tasks per model; better support for other
+languages (voice language, risky words, translated app names); a real-time voice-and-screen
+mode; a private mode that reads one app only; an on-device model option.
+
+## License
+
+Apache License 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE). Glider's planner prompt and
+safety gate design follow [Freefall](https://github.com/walidboulanouar/freefall) (MIT).

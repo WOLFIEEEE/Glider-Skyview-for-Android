@@ -1,0 +1,51 @@
+name: Bug report
+description: Glider did something wrong, or did not do something it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Security problems** (Glider acting without being asked, getting around an ask or a refusal, data leaving the phone): please use **Report a vulnerability** on the Security tab instead of this form.
+        Never paste API keys. Blur personal details in screenshots and task steps.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The task you gave Glider, what you expected, and what it did.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Task steps
+      description: In Glider, open the task and tap **Share steps**, then paste them here (remove anything private).
+  - type: input
+    id: version
+    attributes:
+      label: Glider version
+      description: Settings › About Glider.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: Anthropic · Claude Haiku 5.5, or Demo
+  - type: dropdown
+    id: start
+    attributes:
+      label: How you started the task
+      options:
+        - Typed in Glider
+        - Quick prompt (bubble)
+        - Voice (listening screen)
+        - Volume Up shortcut
+        - Accessibility shortcut or button
+        - Assistant gesture

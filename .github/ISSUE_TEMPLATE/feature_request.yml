@@ -1,0 +1,21 @@
+name: Idea or request
+description: Something Glider should do, or do better.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Glider to do?
+      description: A real task you would give it helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it matters
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety
+      options:
+        - label: This does not need Glider to pay, delete, act in banking apps, or skip an ask the user did not turn off.

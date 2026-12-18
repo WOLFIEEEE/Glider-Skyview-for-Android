@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_bg">#C4501F</color>
+    <color name="glider_cream">#FAF6F1</color>
+    <color name="glider_text">#2A2420</color>
+    <color name="glider_accent">#C4501F</color>
+</resources>

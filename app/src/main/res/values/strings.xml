@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Glider</string>
+    <string name="a11y_label">Glider agent</string>
+    <string name="a11y_description">Lets Glider see the screen and tap, type and scroll for you when you give it a task. While a task runs, Glider sends screenshots and the text of on-screen controls to the AI model you chose. Password fields are never read. Stop anytime with the Stop button or by pressing Volume Down twice.</string>
+</resources>
