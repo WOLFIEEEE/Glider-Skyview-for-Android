@@ -12,7 +12,8 @@ data class TaskScope(val messages: Boolean = false, val calls: Boolean = false) 
         val NONE = TaskScope()
 
         fun of(text: String): TaskScope {
-            val t = " " + text.lowercase().replace(Regex("[^\\p{L}\\p{M}\\p{N}' ]+"), " ") + " "
+            val t = " " + text.replace("\u200C", "").replace("\u200D", "").lowercase()
+                .replace(Regex("[^\\p{L}\\p{M}\\p{N}' ]+"), " ") + " "
             return TaskScope(messages = MESSAGE.containsMatchIn(t), calls = CALL.containsMatchIn(t))
         }
 
@@ -42,6 +43,17 @@ data class TaskScope(val messages: Boolean = false, val calls: Boolean = false) 
                 "schreibe", "antworte", "sag",
                 // Indonesian
                 "pesan", "kirim", "balas", "bilang",
+                // More Indian languages, in their scripts and as people type them in Latin letters
+                "মেসেজ", "বার্তা", "পাঠাও", "পাঠিয়ে", "pathao", "pathiye",
+                "मेसेज", "पाठव", "pathav", "pathva",
+                "మెసేజ్", "సందేశం", "పంపు", "pampu", "pampandi",
+                "மெசேஜ்", "செய்தி", "அனுப்பு", "anuppu",
+                "મેસેજ", "સંદેશ", "મોકલ", "moklo", "mokal",
+                "ಮೆಸೇಜ್", "ಸಂದೇಶ", "ಕಳುಹಿಸು", "kalisu",
+                "മെസേജ്", "സന്ദേശം", "അയയ്ക്ക", "ayakku",
+                "ਮੈਸੇਜ", "ਸੁਨੇਹਾ", "ਭੇਜ",
+                "ମେସେଜ", "ବାର୍ତ୍ତା", "ପଠା",
+                "میسج", "پیغام", "بھیج",
             ).pattern + """|(?<![\p{L}\p{N}])let\s+\p{L}+\s+know""",
         )
 
@@ -51,6 +63,9 @@ data class TaskScope(val messages: Boolean = false, val calls: Boolean = false) 
             "llama", "llamar", "llamada", "videollamada", "ligue", "ligar", "ligação", "chamada", "videochamada",
             "appelle", "appeler", "appel vidéo", "anrufen", "ruf", "anruf", "videoanruf",
             "telepon", "panggil",
+            "কল", "ফোন", "कॉल करा", "फोन कर", "కాల్", "ఫోన్", "கால் பண்ணு", "அழை", "போன்",
+            "કૉલ", "કોલ", "ફોન", "ಕಾಲ್", "ಕರೆ ಮಾಡು", "ಫೋನ್", "കോൾ", "വിളിക്ക", "ਕਾਲ", "ਫੋਨ",
+            "କଲ୍", "ଫୋନ୍", "کال", "فون", "call kar", "phone kar",
         )
     }
 }

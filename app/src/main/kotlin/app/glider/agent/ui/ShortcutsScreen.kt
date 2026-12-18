@@ -1,5 +1,10 @@
 package app.glider.agent.ui
 
+import app.glider.agent.voice.SpokenLanguage
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
@@ -93,6 +98,8 @@ fun ShortcutsScreen(onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var talkBack by remember { mutableStateOf(settings.talkBack) }
     var speed by remember { mutableStateOf(settings.voiceSpeed) }
+    var language by remember { mutableStateOf(SpokenLanguage.of(settings.speechLanguage)) }
+    var pickLanguage by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         assistant = isAssistant(context) // the user may have just changed it in Android's settings
         onPauseOrDispose { }
@@ -106,9 +113,28 @@ fun ShortcutsScreen(onBack: () -> Unit) {
     GliderScreen("Voice and shortcuts", onBack) {
         item {
             Text(
-                "Start Glider without opening it. A glowing circle shows that Glider is listening; say your task and it starts. Glider hears you in your phone’s language.",
+                "Start Glider without opening it. A glowing circle shows that Glider is listening; say your task and it starts.",
                 style = MaterialTheme.typography.bodyMedium, color = C.Body,
             )
+        }
+        item {
+            Column {
+                SectionLabel("Language you speak")
+                Card {
+                    ListRow(
+                        language?.let { "${it.native} · ${it.english}" } ?: "Phone’s language",
+                        "Glider listens for it and answers in it",
+                        icon = GliderIcons.Mic,
+                        onClick = { pickLanguage = true },
+                        divider = false,
+                    )
+                }
+                Text(
+                    "Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam, Punjabi, Odia and Urdu work, and so does mixing in English. Your phone’s speech recognizer does the listening: Google’s works for all of these; for some, Android asks to download the language once.",
+                    style = MaterialTheme.typography.bodySmall, color = C.Muted,
+                    modifier = Modifier.padding(start = 4.dp, top = 8.dp),
+                )
+            }
         }
         item {
             Column {
@@ -222,5 +248,25 @@ fun ShortcutsScreen(onBack: () -> Unit) {
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = C.Danger) }
             }
         }
+    }
+
+    if (pickLanguage) {
+        AlertDialog(
+            onDismissRequest = { pickLanguage = false },
+            title = { Text("Language you speak") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    VolumeChoice("Phone’s language", "Whatever your phone is set to.", language == null) {
+                        language = null; settings.speechLanguage = ""; pickLanguage = false
+                    }
+                    for (l in SpokenLanguage.entries) {
+                        VolumeChoice(l.native, l.english, language == l) {
+                            language = l; settings.speechLanguage = l.tag; pickLanguage = false
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { pickLanguage = false }) { Text("Close", color = C.Body) } },
+        )
     }
 }

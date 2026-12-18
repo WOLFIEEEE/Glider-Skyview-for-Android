@@ -1,5 +1,6 @@
 package app.glider.agent.run
 
+import app.glider.agent.voice.SpokenLanguage
 import android.os.SystemClock
 import android.util.Log
 import app.glider.agent.BuildConfig
@@ -8,6 +9,10 @@ import app.glider.agent.access.AndroidDevice
 import app.glider.agent.access.GliderAccessibilityService
 import app.glider.agent.overlay.FinishInfo
 import app.glider.agent.settings.CheckerChoice
+import app.glider.agent.local.LocalModel
+import app.glider.agent.local.ModelStore
+import app.glider.agent.local.OnDeviceEngine
+import app.glider.agent.local.OnDeviceProvider
 import app.glider.agent.settings.SettingsStore
 import app.glider.agent.settings.TalkBack
 import app.glider.core.agent.AgentEvent
@@ -16,6 +21,7 @@ import app.glider.core.agent.Judge
 import app.glider.core.agent.Outcome
 import app.glider.core.agent.Planner
 import app.glider.core.agent.PlannerConfig
+import app.glider.core.agent.PromptStyle
 import app.glider.core.llm.Http
 import app.glider.core.llm.JevJudge
 import app.glider.core.llm.LlmException
@@ -77,6 +83,7 @@ object AgentController {
         val settings = GliderApp.settings
         val cfg = settings.providerConfig()
         if (cfg.kind == ProviderKind.DEMO) return
+        if (cfg.kind == ProviderKind.ON_DEVICE) return OnDeviceEngine.prepare(GliderApp.instance, LocalModel.of(cfg.model))
         runCatching { ProviderFactory.create(cfg).warmUp() }
         jevEndpoint(settings.checker)?.let { Http.warm(it.baseUrl) }
     }
@@ -89,7 +96,7 @@ object AgentController {
 
     /** The judge for this task, or an error to show. Demo stays offline: no judge. */
     private fun judgeFor(settings: SettingsStore, cfg: ProviderConfig): Pair<Judge?, String?> {
-        if (cfg.kind == ProviderKind.DEMO) return null to null
+        if (cfg.kind.offline) return null to null
         val endpoint = jevEndpoint(settings.checker)
             ?: return ProviderFactory.doneChecker(cfg)?.let { ChatJudge(it) } to null
         val key = when (endpoint) {
@@ -116,12 +123,21 @@ object AgentController {
             }
             return startSelfTest("realistic" in words, byVoice)
         }
+        if (cfg.kind == ProviderKind.ON_DEVICE) {
+            val model = LocalModel.of(cfg.model)
+            if (!ModelStore.isReady(model)) return "Download ${model.title} first, in Settings › Model."
+            // A small model on the phone: the compact prompt, fewer lines per step, no done check.
+            return launch(
+                task.trim(), OnDeviceProvider(GliderApp.instance, model), null, "${model.title} (on this phone)", byVoice,
+                PlannerConfig(maxTurns = settings.maxTurns, maxActionsPerTurn = 3, promptStyle = PromptStyle.COMPACT),
+            )
+        }
         val provider = try {
             ProviderFactory.create(cfg)
         } catch (e: LlmException) {
             return e.message
         }
-        if (cfg.kind != ProviderKind.DEMO && !settings.consented(provider.host)) {
+        if (!cfg.kind.offline && !settings.consented(provider.host)) {
             return "Allow sending your screen to ${provider.host} first, in Settings › What leaves your phone."
         }
         val (judge, error) = judgeFor(settings, cfg)
@@ -141,7 +157,14 @@ object AgentController {
         byVoice,
     )
 
-    private fun launch(task: String, provider: LlmProvider, judge: Judge?, modelName: String, byVoice: Boolean = false): String? {
+    private fun launch(
+        task: String,
+        provider: LlmProvider,
+        judge: Judge?,
+        modelName: String,
+        byVoice: Boolean = false,
+        plannerConfig: PlannerConfig? = null,
+    ): String? {
         if (_state.value.running) return "Glider is already working on a task."
         if (task.isEmpty()) return "Tell Glider what to do first."
         val service = GliderAccessibilityService.instance.value
@@ -170,7 +193,8 @@ object AgentController {
             askBeforeMessages = settings.askBeforeMessages,
             askBeforeCalls = settings.askBeforeCalls,
         )
-        val config = PlannerConfig(maxTurns = settings.maxTurns)
+        val config = (plannerConfig ?: PlannerConfig(maxTurns = settings.maxTurns))
+            .copy(replyLanguage = SpokenLanguage.of(settings.speechLanguage)?.english)
         job = scope.launch {
             service.overlay.showRun(task)
             service.awaitOwnWindowsGone()
@@ -300,6 +324,7 @@ object Names {
     /** "claude-haiku-5-5" → "Claude Haiku 5.5", "anthropic/claude-opus-5.5" → "Claude Opus 5.5". */
     fun model(id: String, kind: ProviderKind? = null): String {
         if (kind == ProviderKind.DEMO) return "Demo (offline)"
+        if (kind == ProviderKind.ON_DEVICE) return LocalModel.of(id).title
         val bare = id.substringAfterLast('/').trim()
         if (bare.isEmpty()) return kind?.title ?: "your model"
         val words = mutableListOf<String>()

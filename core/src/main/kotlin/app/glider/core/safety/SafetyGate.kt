@@ -268,7 +268,19 @@ class SafetyGate(
                 "order now", "confirm order", "subscribe", "donate", "transfer", "send money", "top up", "recharge",
                 "book now", "confirm booking", "proceed to pay", "upi",
                 "pagar", "comprar", "payer", "acheter", "commander", "bezahlen", "kaufen", "bestellen",
-                "भुगतान", "खरीदें", "ऑर्डर", "पे करें",
+                // Indian languages: Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada,
+                // Malayalam, Punjabi, Odia, Urdu. Phrases, so "Order history" and the like still run.
+                "भुगतान", "खरीदें", "ऑर्डर करें", "ऑर्डर दें", "पे करें", "पेमेंट करें", "अभी खरीदें",
+                "পেমেন্ট করুন", "অর্থপ্রদান", "কিনুন", "অর্ডার করুন",
+                "पेमेंट करा", "खरेदी करा", "ऑर्डर करा",
+                "చెల్లించు", "చెల్లించండి", "చెల్లింపు చేయండి", "కొనుగోలు చేయండి", "ఆర్డర్ చేయండి",
+                "பணம் செலுத்து", "செலுத்தவும்", "இப்போது வாங்கு", "ஆர்டர் செய்",
+                "ચુકવણી કરો", "ખરીદો", "ઓર્ડર કરો",
+                "ಪಾವತಿಸಿ", "ಖರೀದಿಸಿ", "ಆರ್ಡರ್ ಮಾಡಿ",
+                "പണമടയ്ക്കുക", "ഇപ്പോൾ വാങ്ങുക", "ഓർഡർ ചെയ്യുക",
+                "ਭੁਗਤਾਨ ਕਰੋ", "ਖਰੀਦੋ", "ਆਰਡਰ ਕਰੋ",
+                "ପେମେଣ୍ଟ କରନ୍ତୁ", "କିଣନ୍ତୁ",
+                "ادائیگی کریں", "خریدیں", "آرڈر کریں",
             ),
             Risk.DELETE to words(
                 "delete", "remove", "trash", "erase", "uninstall", "discard", "clear data", "clear all",
@@ -276,21 +288,55 @@ class SafetyGate(
                 "delete account", "deactivate", "close account", "factory reset", "erase all", "format",
                 "eliminar", "borrar", "excluir", "supprimer", "effacer", "löschen", "entfernen",
                 "हटाएं", "हटाएँ", "मिटाएं", "डिलीट",
+                "মুছুন", "মুছে ফেলুন", "ডিলিট",
+                "हटवा", "मिटवा", "काढून टाका",
+                "తొలగించు", "తొలగించండి", "డిలీట్",
+                "நீக்கு", "அழிக்கவும்", "டெலிட்",
+                "કાઢી નાખો", "ડિલીટ",
+                "ಅಳಿಸಿ", "ಅಳಿಸು", "ಡಿಲೀಟ್",
+                "ഇല്ലാതാക്കുക", "മായ്ക്കുക", "ഡിലീറ്റ്",
+                "ਮਿਟਾਓ", "ਹਟਾਓ", "ਡਿਲੀਟ",
+                "ବିଲୋପ କରନ୍ତୁ", "ଡିଲିଟ୍",
+                "حذف کریں", "مٹائیں", "ڈیلیٹ",
             ),
             Risk.SEND to words(
                 "send", "post", "publish", "tweet", "retweet", "repost", "submit", "upload", "send message",
                 "enviar", "publicar", "envoyer", "publier", "senden", "absenden", "veröffentlichen",
                 "भेजें", "भेजो", "पोस्ट",
+                "পাঠান", "পাঠাও", "প্রেরণ করুন",
+                "पाठवा",
+                "పంపు", "పంపండి",
+                "அனுப்பு", "அனுப்பவும்",
+                "મોકલો",
+                "ಕಳುಹಿಸಿ", "ಕಳುಹಿಸು",
+                "അയയ്ക്കുക", "അയക്കുക",
+                "ਭੇਜੋ",
+                "ପଠାନ୍ତୁ",
+                "بھیجیں", "ارسال کریں",
             ),
             Risk.ACCOUNT to words("sign out", "log out", "logout", "change password", "reset password"),
-            Risk.CALL to words("call", "voice call", "video call", "dial", "llamar", "ligar", "appeler", "anrufen", "कॉल"),
+            Risk.CALL to words(
+                "call", "voice call", "video call", "dial", "llamar", "ligar", "appeler", "anrufen", "कॉल",
+                "কল করুন", "ভিডিও কল", "ভয়েস কল",
+                "कॉल करा", "फोन करा",
+                "కాల్ చేయి", "కాల్ చేయండి", "వీడియో కాల్", "వాయిస్ కాల్",
+                "அழைக்கவும்", "வீடியோ அழைப்பு", "குரல் அழைப்பு",
+                "કૉલ કરો", "કોલ કરો", "વિડિઓ કૉલ",
+                "ಕರೆ ಮಾಡಿ", "ವೀಡಿಯೊ ಕರೆ",
+                "വിളിക്കുക", "വീഡിയോ കോൾ",
+                "ਕਾਲ ਕਰੋ", "ਵੀਡੀਓ ਕਾਲ",
+                "କଲ୍ କରନ୍ତୁ",
+                "کال کریں", "ویڈیو کال",
+            ),
             Risk.INSTALL to words("install", "update"),
             Risk.SOCIAL to words("block", "report", "unfriend", "unfollow", "leave group", "exit group", "leave"),
         )
 
         /** Lowercase, camelCase split, punctuation to spaces. */
         fun normalize(text: String): String =
-            text.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+            // Zero-width joiners shape Indic text; dropping them keeps words like "അയയ്‌ക്കുക" whole.
+            text.replace("\u200C", "").replace("\u200D", "")
+                .replace(Regex("([a-z])([A-Z])"), "$1 $2")
                 .lowercase()
                 .replace(Regex("[^\\p{L}\\p{M}\\p{N}']+"), " ")
                 .trim()

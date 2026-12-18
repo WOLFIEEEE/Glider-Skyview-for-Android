@@ -3,6 +3,11 @@ Copyright 2026 The Glider Authors
 
 Licensed under the Apache License, Version 2.0 (see LICENSE).
 
+This product uses LiteRT-LM (https://github.com/google-ai-edge/LiteRT-LM), Copyright Google LLC,
+licensed under the Apache License, Version 2.0, to run Gemma 4 models on the phone. The models are
+not included: Glider downloads them only when the user asks, from Google's litert-community
+repositories on Hugging Face, under the Apache License, Version 2.0.
+
 This product bundles the Plus Jakarta Sans typeface (app/src/main/res/font/plus_jakarta_sans.ttf),
 Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans),
 licensed under the SIL Open Font License, Version 1.1; see licenses/OFL-PlusJakartaSans.txt.

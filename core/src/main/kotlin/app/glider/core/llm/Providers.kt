@@ -432,7 +432,15 @@ enum class ProviderKind(
         "compatible", "Other OpenAI-compatible server", "", "https://", false,
         emptyList(), null,
     ),
+    /**
+     * A small model that runs on the phone itself (Gemma 4 through LiteRT-LM). The app builds it,
+     * because it needs Android; it has no done check, so the phone does one model call per step.
+     */
+    ON_DEVICE("on-device", "On this phone (beta)", "gemma-4-e2b", "", false, listOf("gemma-4-e2b", "gemma-4-e4b"), null),
     DEMO("demo", "Demo (offline, scripted)", "demo", "", false, emptyList(), null);
+
+    /** Runs without sending anything off the phone. */
+    val offline: Boolean get() = this == DEMO || this == ON_DEVICE
 
     companion object {
         fun of(id: String): ProviderKind = entries.firstOrNull { it.id == id } ?: DEMO
@@ -452,6 +460,7 @@ object ProviderFactory {
         val base = cfg.baseUrl.ifBlank { cfg.kind.defaultBaseUrl }
         val key = cfg.apiKey?.trim()?.ifEmpty { null }
         if (cfg.kind.needsKey && key == null) throw LlmException("Add your ${cfg.kind.title} API key first.")
+        if (cfg.kind == ProviderKind.ON_DEVICE) throw LlmException("The on-phone model is started by the app, not here.")
         if (cfg.kind != ProviderKind.DEMO) {
             val url = runCatching { base.toHttpUrl() }.getOrNull()
                 ?: throw LlmException("\"$base\" is not a valid server address.")

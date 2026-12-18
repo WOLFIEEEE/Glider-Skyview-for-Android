@@ -104,6 +104,10 @@ data class PlannerConfig(
     val riskCheckTimeoutMs: Long = 1_500,
     /** Questions Glider may ask the user in one task. */
     val maxQuestions: Int = 4,
+    /** The full prompt for cloud models; the compact one for small models on the phone. */
+    val promptStyle: PromptStyle = PromptStyle.FULL,
+    /** The language the user chose to speak (an English name, like "Hindi"), or null for any. */
+    val replyLanguage: String? = null,
 )
 
 /**
@@ -273,8 +277,8 @@ class Planner(
         /** Streams one plan; returns an outcome when the task ends. */
         suspend fun plan(task: String): Outcome? {
             val request = LlmRequest(
-                system = Prompt.SYSTEM,
-                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers),
+                system = Prompt.system(config.promptStyle),
+                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers, config.promptStyle, config.replyLanguage),
                 imageJpeg = obs.jpeg,
             )
             onEvent(AgentEvent.Planning(n, request.text, request.imageJpeg?.size ?: 0))
@@ -482,7 +486,7 @@ object InstantCommands {
     private val LEAD = Regex("""^(?:please |hey glider,? |glider,? )""")
 
     fun match(task: String, isAppName: (String) -> Boolean = { false }): List<String>? {
-        val t = LEAD.replace(task.lowercase().trim().trimEnd('.', '!', '?'), "").trim()
+        val t = LEAD.replace(task.lowercase().trim().trimEnd('.', '!', '?', '।'), "").trim()
         Regex("""^scroll (down|up|left|right)(?: a (?:bit|little))?$""").find(t)?.let {
             return listOf("scroll ${it.groupValues[1]}")
         }
@@ -492,12 +496,15 @@ object InstantCommands {
         if (Regex("""^(?:show |open |pull down )?(?:the |my )?notifications?(?: shade| panel)?$""").matches(t)) {
             return listOf("notifications")
         }
-        Regex("""^(?:open|launch|start) (?:the )?(.+?)(?: app)?$""").find(t)?.let { m ->
+        val open = Regex("""^(?:open|launch|start) (?:the )?(.+?)(?: app)?$""").find(t)
+            // Hindi, in Latin letters or Devanagari: "YouTube kholo", "WhatsApp खोलो".
+            ?: Regex("""^(.+?)(?: app)? (?:kholo|khol do|kholiye|kholna|खोलो|खोल दो|खोलिए|खोलना)$""").find(t)
+        open?.let { m ->
             val name = m.groupValues[1].trim()
-            val compound = Regex("""\b(?:and|then|to|in|on|with|for|from)\b|,""").containsMatchIn(name)
+            val compound = Regex("""\b(?:and|then|to|in|on|with|for|from|aur|ka|ki|ke|me|mein)\b|,""").containsMatchIn(name)
             if (!compound && name.split(' ').size <= 4 && isAppName(name)) {
                 // Keep the user's own spelling of the name.
-                val original = task.trim().trimEnd('.', '!', '?')
+                val original = task.trim().trimEnd('.', '!', '?', '।')
                 val start = original.lowercase().lastIndexOf(name)
                 val shown = if (start >= 0) original.substring(start, start + name.length) else name
                 return listOf("open \"$shown\"")

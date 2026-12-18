@@ -44,6 +44,7 @@ import app.glider.agent.GliderApp
 import app.glider.agent.access.GliderAccessibilityService
 import app.glider.agent.run.AgentController
 import app.glider.agent.run.Names
+import app.glider.agent.local.LocalModel
 import app.glider.agent.settings.CheckerChoice
 import app.glider.agent.ui.theme.GliderColors as C
 import app.glider.agent.ui.theme.GliderIcons
@@ -60,6 +61,7 @@ fun ProviderKind.label(): Pair<String, String> = when (this) {
     ProviderKind.OPENROUTER -> "OpenRouter" to "Many models with one key"
     ProviderKind.OLLAMA -> "Your own server" to "Ollama or LM Studio on your network"
     ProviderKind.COMPATIBLE -> "Other compatible server" to "Any OpenAI-compatible API"
+    ProviderKind.ON_DEVICE -> "On this phone (beta)" to "Gemma 4, offline, no key. Simple tasks only"
     ProviderKind.DEMO -> "Demo" to "An offline test, no key needed"
 }
 
@@ -242,7 +244,7 @@ fun ModelScreen(onBack: () -> Unit, onboarding: Boolean = false, onContinue: () 
         }
         item {
             Text(
-                "Glider uses your own account with an AI provider. You pay them directly; Glider has no account or server of its own.",
+                "Glider uses your own account with an AI provider, which you pay directly, or a small model on this phone. Glider has no account or server of its own.",
                 style = MaterialTheme.typography.bodyMedium, color = C.Body,
             )
         }
@@ -255,6 +257,8 @@ fun ModelScreen(onBack: () -> Unit, onboarding: Boolean = false, onContinue: () 
         }
         if (kind == ProviderKind.DEMO) {
             item { Text("Demo runs a short scripted task with no model and no network, to check that Glider can see and act on this phone.", style = MaterialTheme.typography.bodySmall, color = C.Muted) }
+        } else if (kind == ProviderKind.ON_DEVICE) {
+            item { OnDeviceSection(LocalModel.of(model)) { model = it.id } }
         } else {
             item {
                 if (kind.suggestions.isEmpty() || custom) {
@@ -389,8 +393,9 @@ fun PrivacyScreen(onBack: () -> Unit, onboarding: Boolean = false, onDone: () ->
     val kind = settings.providerKind
     val host = hostOf(settings.baseUrl(kind).ifBlank { kind.defaultBaseUrl })
     val history by GliderApp.history.tasks.collectAsState()
-    var consented by remember { mutableStateOf(kind == ProviderKind.DEMO || settings.consented(host)) }
-    val demo = kind == ProviderKind.DEMO
+    var consented by remember { mutableStateOf(kind.offline || settings.consented(host)) }
+    // Demo and the on-phone model send nothing, so there is nothing to agree to.
+    val demo = kind.offline
 
     GliderScreen(if (onboarding) null else "What leaves your phone", if (onboarding) null else onBack) {
         if (onboarding) {
@@ -399,7 +404,11 @@ fun PrivacyScreen(onBack: () -> Unit, onboarding: Boolean = false, onDone: () ->
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("What leaves your phone", style = MaterialTheme.typography.displaySmall, color = C.Ink)
                     Text(
-                        if (demo) "Demo runs only on this phone. When you pick a real model, this is what it receives." else "Glider needs your OK before it sends anything to the model you chose.",
+                        when {
+                            kind == ProviderKind.ON_DEVICE -> "Your model runs on this phone, so nothing below is sent. If you switch to a cloud model, this is what it receives."
+                            demo -> "Demo runs only on this phone. When you pick a real model, this is what it receives."
+                            else -> "Glider needs your OK before it sends anything to the model you chose."
+                        },
                         style = MaterialTheme.typography.bodyMedium, color = C.Body,
                     )
                 }

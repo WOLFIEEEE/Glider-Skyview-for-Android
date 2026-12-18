@@ -31,8 +31,10 @@ More in [docs/screenshots](docs/screenshots), including first run and a tablet.
 * **Works in any app.** Say or type a task from Glider's floating bubble, for example "Turn on
   dark mode", "Open WhatsApp and message Mom I'm on my way" or "Find the cheapest flight to Lisbon
   next Friday".
-* **Your model, your key.** Anthropic, OpenAI, Google Gemini, OpenRouter, or your own server
-  (Ollama, LM Studio). You pay the provider directly; Glider has no account and no server.
+* **Your model, your key, or none.** Anthropic, OpenAI, Google Gemini, OpenRouter, or your own
+  server (Ollama, LM Studio); you pay the provider directly, and Glider has no account and no
+  server. Or **On this phone (beta)**: Gemma 4 runs on the phone itself, with no key and no
+  internet, for simple tasks.
 * **Never pays, never deletes, no adult content.** Glider refuses to pay, buy, order or move
   money, to act inside payment and banking apps, to delete, erase or uninstall anything, and
   anything sexual or explicit.
@@ -58,7 +60,7 @@ safety gate before it runs. The design, inspired by the open-source desktop agen
 
 ## Install
 
-Requires Android 11 or later.
+Requires Android 11 or later on a 64-bit phone (almost every phone since 2019).
 
 1. Download **[glider.apk](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases/latest/download/glider.apk)** (always the newest
    version), or a specific `glider-<version>.apk` from the [Releases](https://github.com/WOLFIEEEE/Glider---Skyview-for-Android/releases) page.
@@ -91,6 +93,7 @@ Glider does not include any model or key. You add your own key in the app, under
 | Google Gemini | Google AI Studio | `gemini-3.1-flash-lite` |
 | OpenRouter | openrouter.ai (one key, many models) | `anthropic/claude-haiku-5.5` |
 | Ollama or LM Studio | your own computer, no key | any vision model |
+| **On this phone (beta)** | nothing: no key, no internet | Gemma 4 E2B (or E4B) |
 
 * Your key is encrypted on your phone with a key held by Android's Keystore. It is sent only to
   the provider it belongs to, and never over plain `http://` except to a server on your own
@@ -100,6 +103,29 @@ Glider does not include any model or key. You add your own key in the app, under
 * Before the first task, Glider shows exactly what it will send and to whom, and asks you to agree.
 * **Demo** needs no key and no network: it opens Settings and scrolls, to check that Glider can see
   and act on your phone.
+
+### On this phone (beta)
+
+Glider can run Google's Gemma 4 on the phone itself: no key, no account, no internet, and nothing
+about your task leaves the phone. It is a small model, so it is for **simple tasks** (open an app,
+change a setting, play something, a short message) and is slower and less reliable than a cloud
+model. Choose **On this phone (beta)** in Settings › Model, then:
+
+* **Pick a model.** *Gemma 4 E2B* (2.5 GB download, runs well with 8 GB of memory) is faster and
+  recommended; *Gemma 4 E4B* (3.5 GB, 12 GB of memory) is smarter and about twice as slow.
+* **Check the phone.** Glider shows your phone's memory, free storage and whether it is 64-bit, and
+  warns when a model will probably be too slow or not run at all. You can still download it.
+* **Download it, on Wi-Fi only.** The model comes from Google's
+  [litert-community](https://huggingface.co/litert-community) on Hugging Face (Apache 2.0), through
+  Android's download manager, which waits for Wi-Fi with working internet and survives Glider
+  closing. Each model is pinned to one published version and checked against its SHA-256 before
+  Glider uses it. It is stored where only Glider can read it, and is removed with Glider.
+* **Test speed** loads the model and times a short reply. Glider uses the graphics chip when it
+  can and falls back to the processor. On a 2026 flagship, Google measures Gemma 4 E2B at about
+  3,800 tokens/s reading and 52 tokens/s writing on the graphics chip, which is roughly 2 to 3
+  seconds per step; mid-range phones are several times slower.
+* While it works the model needs about 0.7 GB (graphics chip) to 1.7 GB (processor) of memory, and
+  it uses battery. It unloads after three minutes without use. **Delete** frees the space.
 
 ## Using Glider
 
@@ -133,11 +159,35 @@ Glider does not include any model or key. You add your own key in the app, under
   default), always, or never, at the speed you choose. It uses your phone's own text-to-speech and
   picks a voice for the language of each reply; music gets quieter while it speaks, and it stays
   silent during calls.
+* **Language you speak** (same screen): the phone's language, or English (India), Hindi, Bengali,
+  Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam, Punjabi, Odia or Urdu, even when the phone
+  itself is set to English. See [Indian languages](#indian-languages).
 * **To stop:** tap **Stop**, press **Volume Down twice**, or touch the screen.
 * When a task ends, a short message says how it went, with **View steps**. Glider keeps your last
   30 tasks **on this phone only**, each with every step in plain words, how long it took and a log
   for developers. You can run a task again, share its steps, or clear them all under
   **Settings › What leaves your phone**. Text typed into password fields is never kept.
+
+## Indian languages
+
+You can speak, type and get answers in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada,
+Malayalam, Punjabi, Odia and Urdu, in their own scripts or in English letters, and mixed with
+English ("WhatsApp kholo", "अम्मा को मैसेज भेजो").
+
+* **Pick the language you speak** in Settings › Voice and shortcuts. Glider then asks your phone's
+  speech recognizer for that language, answers in it, and reads its answers with a voice for it.
+  Google's speech recognizer and Google's text-to-speech cover all of these; on some phones
+  Android asks you to download a language once (Settings › System › Languages › Speech, or the
+  Google app). Glider adds no service of its own: listening and speaking stay with your phone.
+* **The models understand them.** The cloud models (Claude, GPT, Gemini) read tasks and screens in
+  these languages. The on-phone Gemma 4 model handles them for simple tasks, less reliably.
+* **The safety rules work in them.** Buttons that pay, buy, order or delete are refused when their
+  label is in any of these languages (भुगतान करें, পেমেন্ট করুন, చెల్లించండి, பணம் செலுத்து, ...), and
+  Send and Call buttons ask first, as in English. "Message mummy" counts as asking for a message in
+  these languages too (मेसेज भेजो, সন্দেশ পাঠাও, அனுப்பு, "message pathva"...), so the optional
+  no-confirm setting applies to your own words only, as before.
+* **Opening an app is instant** in Hindi too: "YouTube kholo" or "YouTube खोलो" opens it without
+  asking the model.
 
 ## Privacy: what leaves your phone
 
@@ -147,6 +197,8 @@ Glider does not include any model or key. You add your own key in the app, under
 | Jev, only if you turn it on | the same as text only, never screenshots | while a task runs |
 | Your phone's speech recognizer | your voice | only while Glider is listening (the glowing circle, or the mic button) |
 | Your phone's text-to-speech | Glider's replies, to read them aloud | only while a task talks back |
+| Hugging Face (`huggingface.co` and its download servers) | a request for the model file; nothing about you or your tasks | only when you download an on-phone model |
+| Nobody (On this phone model) | your tasks and screens stay on the phone | always, with that model |
 | Nobody (kept on your phone) | your last 30 tasks and their steps | until you clear them or uninstall |
 | Anyone | anything | never, when no task runs |
 
@@ -172,7 +224,8 @@ The model is told to be careful, but the rules are enforced in code, whatever th
 * **Always asks first:** typing into password fields, signing out or changing a password,
   permission dialogs and terms, installing or updating apps, blocking, reporting or leaving.
 * Phone numbers open in the dialer only; you press call yourself.
-* The word lists cover English and some words of Hindi, Spanish, Portuguese, French, German and
+* The word lists cover English; Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada,
+  Malayalam, Punjabi, Odia and Urdu; and some words of Spanish, Portuguese, French, German and
   Indonesian. With Jev or the fast model as checker, buttons in any language are checked too.
 
 Details: [ARCHITECTURE.md, Safety model](ARCHITECTURE.md#safety-model).
@@ -259,9 +312,8 @@ speech recognition, the bubble and prompt, reading the screen, opening
 apps, tapping, typing, scrolling, going back, the confirmation sheet, the done check, task history,
 and stopping with Stop and by touch, in debug and shrunk release builds. Not yet verified: real model and Jev calls, voice, Volume Down, and many real phones.
 
-Next: measuring accuracy on a fixed set of phone tasks per model; better support for other
-languages (voice language, risky words, translated app names); a real-time voice-and-screen
-mode; a private mode that reads one app only; an on-device model option.
+Next: measuring accuracy on a fixed set of phone tasks per model; translated app names; a
+real-time voice-and-screen mode; a private mode that reads one app only.
 
 ## License
 

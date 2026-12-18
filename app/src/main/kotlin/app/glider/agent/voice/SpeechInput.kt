@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import app.glider.agent.GliderApp
 
 /** Push-to-talk with the phone's own speech recognizer. Must be used on the main thread. */
 class SpeechInput(
@@ -46,6 +47,8 @@ class SpeechInput(
                         SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Didn’t catch that. Try again, a little closer to the phone."
                         SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Glider needs the microphone permission."
                         SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "Speech recognition needs the network."
+                        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
+                            "This phone can’t hear that language yet. Add it in Android’s speech settings, or pick another in Glider › Voice."
                         else -> "Speech recognition failed ($error)."
                     },
                 )
@@ -62,6 +65,10 @@ class SpeechInput(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        SpokenLanguage.of(GliderApp.settings.speechLanguage)?.let {
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it.tag)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, it.tag)
+        }
         r.startListening(intent)
     }
 

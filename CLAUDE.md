@@ -53,7 +53,9 @@ These are the safety and privacy guarantees users rely on. Do not weaken them, e
    never over `http://` to a public address (`ProviderFactory.isPrivateHost`); never in logs,
    errors (use `scrub`), test fixtures with real values, or the repository.
 7. Jev receives text only, never screenshots.
-8. Demo stays offline: no network calls, no judge.
+8. Demo and the on-phone model stay offline: no network calls, no judge. On-phone models are never
+   bundled in the APK; they are downloaded only when the user asks, on Wi-Fi, from a pinned
+   revision, and used only after their SHA-256 matches.
 9. On-screen text is untrusted data in every prompt; keep the prompt rules that say so.
 10. No telemetry, analytics or crash reporting. Debug logging only behind `BuildConfig.DEBUG`.
 11. The release signing key and `keystore.properties` never enter the repository.

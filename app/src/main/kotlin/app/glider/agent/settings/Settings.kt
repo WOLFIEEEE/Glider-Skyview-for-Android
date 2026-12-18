@@ -115,6 +115,11 @@ class SettingsStore(context: Context) {
         get() = runCatching { TalkBack.valueOf(prefs.getString("talk_back", null) ?: TalkBack.WHEN_SPOKEN.name) }.getOrDefault(TalkBack.WHEN_SPOKEN)
         set(v) = prefs.edit().putString("talk_back", v.name).apply()
 
+    /** The language Glider listens for and answers in (a BCP 47 tag); blank is the phone's language. */
+    var speechLanguage: String
+        get() = prefs.getString("speech_language", "") ?: ""
+        set(v) = prefs.edit().putString("speech_language", v).apply()
+
     /** Speech rate for Glider's voice: 1 is normal. */
     var voiceSpeed: Float
         get() = prefs.getFloat("voice_speed", 1f)

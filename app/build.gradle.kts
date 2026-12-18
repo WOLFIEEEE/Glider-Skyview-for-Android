@@ -51,8 +51,14 @@ android {
         }
     }
 
+    // LiteRT-LM (the on-phone model) ships 64-bit native code only, so Glider needs a 64-bit
+    // device. Releases carry the phone code (arm64); debug builds also carry x86_64 for emulators.
     buildTypes {
+        debug {
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
+            ndk { abiFilters += listOf("arm64-v8a") }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -72,6 +78,8 @@ android {
 
     packaging {
         resources.excludes += setOf("META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/*.kotlin_module")
+        // Compress the native libraries: the APK people download is much smaller.
+        jniLibs.useLegacyPackaging = true
     }
 }
 
@@ -95,4 +103,6 @@ dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.material3:material3")
+    // On-phone model runtime (Gemma 4); the model itself is downloaded on request, never bundled.
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
 }

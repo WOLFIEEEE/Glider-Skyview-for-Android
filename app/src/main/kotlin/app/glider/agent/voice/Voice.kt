@@ -112,8 +112,13 @@ class Voice(context: Context) {
     /** The best installed voice for the language [text] is written in, or null for the engine's default. */
     private fun voiceFor(engine: TextToSpeech, text: String): TtsVoice? {
         val language = languageOf(text)
-        return voices.getOrPut(language) {
-            val wanted = if (language == Locale.getDefault().language) Locale.getDefault() else Locale.forLanguageTag(language)
+        val chosen = SpokenLanguage.of(GliderApp.settings.speechLanguage)?.locale
+        val wanted = when (language) {
+            chosen?.language -> chosen
+            Locale.getDefault().language -> Locale.getDefault()
+            else -> Locale.forLanguageTag(language)
+        }
+        return voices.getOrPut(wanted.toLanguageTag()) {
             runCatching {
                 engine.voices
                     ?.filter { it.locale.language == wanted.language }
@@ -129,11 +134,26 @@ class Voice(context: Context) {
         }
     }
 
-    /** The language a reply's script suggests; Latin text uses the phone's language. */
+    /**
+     * The language a reply's script suggests. A script several languages share (Devanagari for
+     * Hindi and Marathi, Arabic for Urdu) goes to the chosen language when it uses that script;
+     * Latin text uses the chosen language, or the phone's.
+     */
     private fun languageOf(text: String): String {
+        val chosen = SpokenLanguage.of(GliderApp.settings.speechLanguage)?.locale?.language
+        val script = scriptLanguage(text) ?: return chosen ?: Locale.getDefault().language
+        return when {
+            script == "hi" && chosen == "mr" -> "mr"
+            script == "ar" && chosen == "ur" -> "ur"
+            else -> script
+        }
+    }
+
+    private fun scriptLanguage(text: String): String? {
         for (ch in text) {
             when (Character.UnicodeScript.of(ch.code)) {
                 Character.UnicodeScript.DEVANAGARI -> return "hi"
+                Character.UnicodeScript.ORIYA -> return "or"
                 Character.UnicodeScript.BENGALI -> return "bn"
                 Character.UnicodeScript.TAMIL -> return "ta"
                 Character.UnicodeScript.TELUGU -> return "te"
@@ -152,7 +172,7 @@ class Voice(context: Context) {
                 else -> Unit
             }
         }
-        return Locale.getDefault().language
+        return null
     }
 
     private fun takeFocus() {

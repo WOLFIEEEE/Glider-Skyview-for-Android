@@ -101,8 +101,8 @@ sequenceDiagram
    model, Jev, or none for Demo), checks that the user consented to each host that will receive
    data, shows the status pill and waits (at most 1.2 s) for Glider's own windows to leave.
 2. **Instant commands.** Whole requests like "scroll down", "go back", "go home", "show
-   notifications" or "open YouTube" (an installed app, at most four words, no "and/then/to…")
-   become command lines with no model call. They still pass the gate.
+   notifications", "open YouTube" or, in Hindi, "YouTube kholo" / "YouTube खोलो" (an installed
+   app, at most four words, no "and/then/to/aur/ka…") become command lines with no model call. They still pass the gate.
 3. **Turn.** The planner observes the screen, sends the model the system prompt, a text context
    and the screenshot, and handles each line of the streamed reply as soon as it is complete.
 4. **Line.** Parse → resolve the target element → gate (and judge risk check) → ask if needed →
@@ -226,7 +226,10 @@ acting command. Order:
    * a tap whose target's own words (label, hint, view id split from camelCase) name a risky
      effect: pay/buy/order/subscribe/transfer…, delete/remove/uninstall/clear…, send/post/publish/
      submit/upload…, sign out/change password…, call/dial…, install/update, block/report/leave…,
-     with a few words each in Spanish, Portuguese, French, German and Hindi;
+     in English and in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam,
+     Punjabi, Odia and Urdu (as phrases where a single word would also match navigation, such as
+     "ऑर्डर करें" rather than "ऑर्डर"), with a few words each in Spanish, Portuguese, French and
+     German. `normalize` drops zero-width joiners, which Indic text uses inside words;
    * "Allow", "Accept", "Continue"… inside a dialog or a permission screen;
    * anything that changes something inside a payments or banking app (a list of known packages
      plus names containing bank, upi, wallet, pay…).
@@ -275,6 +278,7 @@ collector cancels the HTTP call. `warmUp()` opens a connection ahead of time.
 | `AnthropicProvider` | Messages, SSE, `anthropic-version: 2026-10-21` | effort `low` on Claude 5 models; thinking `disabled` for Haiku 5.5, Opus 5 and Sonnet 5, `between_tools` for Sonnet 5.5 (Opus 5.5 and Fable always think); server-side refusal fallback for Opus 5.5, Opus 5, Sonnet 5.5 and Fable; no sampling parameters; a `refusal` stop reason becomes an error |
 | `GeminiProvider` | `streamGenerateContent?alt=sse` | thought parts are skipped |
 | `ScriptedProvider` | none | replies from a script; Demo, the on-device self-test and unit tests |
+| `OnDeviceProvider` (app module) | LiteRT-LM on the phone | Gemma 4 E2B/E4B; see [On-phone model](#on-phone-model-applocal) |
 
 Shared pieces in `Llm.kt`: `SseParser`; `OkHttpClient.sse()` (HTTP errors become `LlmException`
 with the provider's message and the key scrubbed; 429 and 5xx are retryable); `Call.await()`;
@@ -285,7 +289,44 @@ key and no data.
 `ProviderFactory.create` refuses a missing key and refuses `http://` to anything but a private
 address (loopback, 10/8, 172.16/12, 192.168/16, 100.64/10 for Tailscale, 169.254/16, `.local`).
 `ProviderFactory.doneChecker` builds the fast-model judge. `ProviderKind` holds each provider's
-title, default model (all fast ones), suggestions, default URL and fast model.
+title, default model (all fast ones), suggestions, default URL and fast model. `ProviderKind.offline`
+is true for Demo and `ON_DEVICE`, which send nothing and need no consent; `ProviderFactory` refuses
+`ON_DEVICE`, because only the app (with Android) can build it.
+
+`Prompt.system(style)` and `Prompt.context(..., style)` have two styles. `FULL` is the detailed
+prompt for cloud models. `COMPACT` is for small models on the phone: the same commands and safety
+rules in far fewer words, three short examples, and a shorter context (at most 60 elements,
+controls first and then text, kept in screen order; the last 6 steps; the last 3 notes).
+`PlannerConfig.promptStyle` picks one.
+
+## On-phone model (`app/local`)
+
+* `LocalModel`: Gemma 4 E2B and E4B from `litert-community` on Hugging Face (Apache 2.0, not
+  gated), each pinned to one repository revision with its size and SHA-256, the memory it needs at
+  least and runs well with, and a note.
+* `PhoneCheck`: memory rounded up to the size phones are sold with, free storage, 64-bit or not;
+  `fit(model)` is good, slow (under the recommended memory) or too weak (under the minimum, or not
+  64-bit). The screen warns and still allows the download.
+* `ModelStore`: downloads through `DownloadManager`, Wi-Fi only (`NETWORK_WIFI`, not metered, not
+  roaming), into `getExternalFilesDir/models` (private to Glider on Android 11+, removed on
+  uninstall), as `<file>.download`. It follows the download every 0.7 s (and again after Glider
+  restarts), reports waiting for Wi-Fi with working internet, checks the finished file's SHA-256,
+  renames it and writes a `.verified` marker. `isReady` needs the file, its exact size and the
+  marker. Cancel and delete remove everything.
+* `OnDeviceEngine`: one loaded `Engine` (LiteRT-LM 0.21), with `maxNumTokens` 4096 and one
+  image. It tries the GPU backend and falls back to the CPU; a flag stored around the GPU load
+  makes later loads skip the GPU if a GPU load ever crashed the process. The engine stays loaded
+  between tasks and is closed after 3 idle minutes or when the model is deleted. `speedTest`
+  times the load and a short reply.
+* `OnDeviceProvider`: one `Conversation` per step with the compact system prompt, the screenshot
+  as `Content.ImageBytes` and the context as text; greedy sampling (top-k 1) so a screen gives the
+  same plan; replies capped at 384 tokens; Stop cancels the native generation.
+* `AgentController` uses it with `PromptStyle.COMPACT`, at most 3 actions per turn, and no done
+  check (each step is one model call on the phone). The safety gate is unchanged.
+* The GPU backend needs `libOpenCL.so` and `libvndksupport.so` as optional native libraries in the
+  manifest. LiteRT-LM ships 64-bit code only, so release APKs carry `arm64-v8a` (compressed, about
+  15 MB) and debug builds add `x86_64` for emulators. `proguard-rules.pro` keeps
+  `com.google.ai.edge.litertlm.**`, which its native code and Gson read by name.
 
 ## App module
 
@@ -416,7 +457,8 @@ never leaves the Android Keystore (alias `glider_api_keys`); `allowBackup` is of
 
 `Voice` wraps the phone's `TextToSpeech` (Glider declares the `TTS_SERVICE` query, which Android
 11+ needs to bind it). For each reply it picks the best installed voice for the language of the
-text's script (Devanagari → Hindi, and so on; Latin uses the phone's language), preferring voices
+text's script (Devanagari → Hindi, or Marathi when that is the chosen language; Arabic → Urdu the
+same way; Latin uses the chosen language, else the phone's), preferring voices
 that work offline. It speaks with `USAGE_ASSISTANT`, takes transient ducking audio focus, never
 speaks while the audio mode is not normal (a call), and strips symbols. `AgentController` decides
 per task whether Glider talks back (`TalkBack`: when the task was spoken, always, or never); then
@@ -448,8 +490,13 @@ Starting a task moves Glider's task to the back so the model sees the user's app
 is the quick prompt the bubble opens: a full-width sheet at the bottom with no window animation, so
 the first screenshot can be taken sooner. The design tokens live in `ui/theme/Theme.kt` (warm
 neutrals, one orange accent, Plus Jakarta Sans), shared pieces in `ui/Components.kt`.
-`SpeechInput` wraps the system `SpeechRecognizer` (in the phone's language for now) and reports
-the voice level.
+`SpeechInput` wraps the system `SpeechRecognizer` and reports the voice level. With a language
+chosen in `Settings.speechLanguage` (`voice/SpokenLanguage.kt`: English (India) and eleven Indian
+languages, as BCP 47 tags such as `hi-IN`), it passes `EXTRA_LANGUAGE` and
+`EXTRA_LANGUAGE_PREFERENCE`, and a recognizer without that language gets a plain message.
+`AgentController` puts the language's English name into `PlannerConfig.replyLanguage`, and
+`Prompt.context` adds one line asking for say, ask and done text in that language and its script
+(not for English).
 
 Every screen adapts to its size: `GliderScreen` keeps content in a column at most 640 dp wide,
 centred on tablets, foldables and in landscape (`LocalGutter` lets rows like the suggestion chips
@@ -494,6 +541,8 @@ Power cannot be used, and has **Try it now**.
 | The phone's speech recognizer (usually Google's) | your voice | while the listening screen or a mic button is listening |
 | The phone's text-to-speech engine | Glider's replies and questions, to be read aloud | while a task talks back |
 | Nobody: `history.json` in app-private storage | the last 30 tasks: steps in words and the log, password text redacted | until cleared or uninstalled |
+| Hugging Face | a download request for a pinned model file | only when the user downloads an on-phone model |
+| Nobody, with the on-phone model | task, screens and answers stay on the phone | always |
 | Nobody | anything | when no task runs |
 
 The app asks for consent per host before the first task; `http://` is allowed only to the user's
@@ -516,7 +565,9 @@ Invariants the code keeps (and changes must keep):
    before the model sees them, typed text, opened links and tapped controls).
 5. The only asks a setting can lift are messages (`SEND`, `SUBMIT`, `LINE_BREAK`) and calls
    (`CALL`), and only when the user's own words asked for that kind of action: `TaskScope.of`
-   reads the task and the user's answers, never screen text. Passwords, accounts, permissions,
+   reads the task and the user's answers, never screen text, and knows message and call words in
+   English, eleven Indian languages (in their scripts and as typed in English letters, like
+   "pathva" or "call kar") and several others. Passwords, accounts, permissions,
    installs and blocking always ask.
 6. Glider cannot act on its own controls, or on protected system settings (including the switch
    that turns Glider off).
@@ -599,8 +650,8 @@ Emulators are much slower and noisier than phones at screenshots and tree reads.
 ## Known limitations
 
 * Accuracy with real models is not measured yet; a fixed task set per model is the next step.
-* The risky-word list covers English and a few words of five other languages; other languages
-  rely on the optional Jev check. Voice uses the phone's language only.
+* The risky-word list covers English, eleven Indian languages and a few words of five other
+  languages; other languages rely on the optional Jev check.
 * `open "Settings"` matches the app's visible name, which is translated on phones set to other
   languages.
 * Coordinate taps assume the screenshot and screen share a scale; element taps are preferred.

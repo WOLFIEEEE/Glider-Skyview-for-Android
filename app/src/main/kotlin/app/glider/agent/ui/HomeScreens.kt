@@ -61,6 +61,9 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import app.glider.agent.GliderApp
 import app.glider.agent.access.GliderAccessibilityService
+import app.glider.agent.local.LocalModel
+import app.glider.agent.local.ModelState
+import app.glider.agent.local.ModelStore
 import app.glider.agent.run.AgentController
 import app.glider.agent.run.Names
 import app.glider.agent.run.StepKind
@@ -69,6 +72,7 @@ import app.glider.agent.run.TaskStatus
 import app.glider.agent.ui.theme.GliderColors as C
 import app.glider.agent.ui.theme.GliderIcons
 import app.glider.agent.voice.SpeechInput
+import app.glider.core.llm.ProviderKind
 
 private val SUGGESTIONS = listOf("Turn on dark mode", "Open YouTube", "Set an alarm for 7", "Message Mom “On my way”")
 
@@ -94,6 +98,7 @@ fun HomeScreen(onSettings: () -> Unit, onTask: (Long) -> Unit, onAllTasks: () ->
     val service by GliderAccessibilityService.instance.collectAsState()
     val state by AgentController.state.collectAsState()
     val history by GliderApp.history.tasks.collectAsState()
+    val modelStates by ModelStore.states.collectAsState()
     var task by remember { mutableStateOf("") }
     var message by remember { mutableStateOf<String?>(null) }
     var listening by remember { mutableStateOf(false) }
@@ -140,7 +145,11 @@ fun HomeScreen(onSettings: () -> Unit, onTask: (Long) -> Unit, onAllTasks: () ->
                     "Glider is off · Turn it on", C.AmberTint, C.AmberText, dot = C.AmberText,
                     modifier = Modifier.clickable(role = Role.Button) { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                 )
-                else -> Pill("Ready · $modelName", C.SageTint, C.SageText, dot = C.Sage)
+                kind == ProviderKind.ON_DEVICE && modelStates[LocalModel.of(settings.model(kind))] != ModelState.Ready -> Pill(
+                    "Download ${LocalModel.of(settings.model(kind)).title} · Settings", C.AmberTint, C.AmberText, dot = C.AmberText,
+                    modifier = Modifier.clickable(role = Role.Button) { onSettings() },
+                )
+                else -> Pill("Ready · $modelName" + if (kind == ProviderKind.ON_DEVICE) " on this phone" else "", C.SageTint, C.SageText, dot = C.Sage)
             }
         }
         item {

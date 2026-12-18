@@ -7,3 +7,9 @@
 # you publish, to decode crash reports from that version.
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# LiteRT-LM (on-phone model): its native code calls back into these classes, and it reads some
+# of them with Gson and Kotlin reflection, so R8 must not rename or remove them.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keepclassmembers class com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
