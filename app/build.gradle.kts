@@ -105,4 +105,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     // On-phone model runtime (Gemma 4); the model itself is downloaded on request, never bundled.
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.21.0")
+    // "Hey Glider": Vosk listens for the name on the phone (Apache 2.0). Its models are downloaded on
+    // request, never bundled. As AARs, so JNA is named here (Vosk 0.3.75 pins JNA 5.18.1).
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
 }

@@ -72,7 +72,15 @@ private fun CheckerChoice.label(): Pair<String, String> = when (this) {
 }
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onModel: () -> Unit, onChecker: () -> Unit, onShortcuts: () -> Unit, onPrivacy: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onModel: () -> Unit,
+    onChecker: () -> Unit,
+    onShortcuts: () -> Unit,
+    onPrivacy: () -> Unit,
+    onAbout: () -> Unit,
+    onOpen: (Route) -> Unit = {},
+) {
     val context = LocalContext.current
     val settings = GliderApp.settings
     val service by GliderAccessibilityService.instance.collectAsState()
@@ -91,7 +99,35 @@ fun SettingsScreen(onBack: () -> Unit, onModel: () -> Unit, onChecker: () -> Uni
                     ListRow(
                         "Voice and shortcuts",
                         settings.volumeShortcut.howToTalk()?.let { "To talk, ${it}" } ?: "Speak from the bubble or a shortcut",
-                        GliderIcons.Mic, onShortcuts, divider = false,
+                        GliderIcons.Mic, onShortcuts,
+                    )
+                    ListRow(
+                        "“Hey ${settings.wakeName}”",
+                        if (settings.wakeWordOn) "On: listens for its name, on this phone only" else "Off: start Glider by saying its name",
+                        GliderIcons.Speaker, { onOpen(Route.Wake) },
+                    )
+                    ListRow(
+                        "Show on screen",
+                        listOfNotNull("bubble".takeIf { settings.showBubble }, "accessibility button".takeIf { settings.showAccessibilityButton })
+                            .joinToString(" and ").replaceFirstChar(Char::uppercase).ifEmpty { "Nothing: Glider stays out of sight" },
+                        GliderIcons.Plane, { onOpen(Route.OnScreen) }, divider = false,
+                    )
+                }
+            }
+        } }
+        item { Column {
+            SectionLabel("What Glider may use")
+            Card {
+                Column {
+                    ListRow(
+                        "Apps Glider may use",
+                        if (settings.appsLimited) "Only ${settings.allowedApps.size} app" + (if (settings.allowedApps.size == 1) "" else "s") else "All apps",
+                        GliderIcons.App, { onOpen(Route.Apps) },
+                    )
+                    ListRow(
+                        "People and calls",
+                        "Calls: " + (if (settings.callVia == app.glider.core.commands.CallVia.PHONE) "phone" else "WhatsApp") + " · video: WhatsApp",
+                        GliderIcons.Phone, { onOpen(Route.People) }, divider = false,
                     )
                 }
             }
@@ -144,6 +180,11 @@ fun SettingsScreen(onBack: () -> Unit, onModel: () -> Unit, onChecker: () -> Uni
                             val on = service != null
                             Pill(if (on) "On" else "Off", if (on) C.SageTint else C.AmberTint, if (on) C.SageText else C.AmberText, dot = if (on) C.Sage else C.AmberText)
                         },
+                    )
+                    ListRow(
+                        "Family lock",
+                        if (settings.settingsLocked) "On: settings need a PIN" else "Lock these settings with a PIN",
+                        GliderIcons.Lock, { onOpen(Route.FamilyLock) },
                     )
                     ListRow("About Glider", "Version ${BuildConfig.VERSION_NAME} · Open source · Self-test", GliderIcons.Info, onAbout, divider = false)
                 }

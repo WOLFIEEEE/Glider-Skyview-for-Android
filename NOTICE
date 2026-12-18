@@ -8,6 +8,12 @@ licensed under the Apache License, Version 2.0, to run Gemma 4 models on the pho
 not included: Glider downloads them only when the user asks, from Google's litert-community
 repositories on Hugging Face, under the Apache License, Version 2.0.
 
+This product uses Vosk (https://github.com/alphacep/vosk-api), Copyright Alpha Cephei Inc., and
+JNA (https://github.com/java-native-access/jna), both under the Apache License, Version 2.0 (JNA
+is dual-licensed; Glider uses it under Apache 2.0), to listen for "Hey Glider" on the phone. The
+speech models are not included: Glider downloads them only when the user asks, from
+alphacephei.com, under the Apache License, Version 2.0.
+
 This product bundles the Plus Jakarta Sans typeface (app/src/main/res/font/plus_jakarta_sans.ttf),
 Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans),
 licensed under the SIL Open Font License, Version 1.1; see licenses/OFL-PlusJakartaSans.txt.

@@ -1,5 +1,9 @@
 package app.glider.agent.settings
 
+import org.json.JSONObject
+import org.json.JSONArray
+import app.glider.core.commands.MessageVia
+import app.glider.core.commands.CallVia
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
@@ -148,9 +152,121 @@ class SettingsStore(context: Context) {
         prefs.edit().putStringSet("consent_hosts", set).apply()
     }
 
+    // --- On screen ------------------------------------------------------------------------------
+
+    /** Glider's floating bubble on every screen. */
+    var showBubble: Boolean
+        get() = prefs.getBoolean("show_bubble", true)
+        set(v) = prefs.edit().putBoolean("show_bubble", v).apply()
+
+    /** Android's accessibility button (and shortcut) for Glider. */
+    var showAccessibilityButton: Boolean
+        get() = prefs.getBoolean("show_a11y_button", true)
+        set(v) = prefs.edit().putBoolean("show_a11y_button", v).apply()
+
+    // --- Apps Glider may use --------------------------------------------------------------------
+
+    /** True when Glider may use only [allowedApps]. */
+    var appsLimited: Boolean
+        get() = prefs.getBoolean("apps_limited", false)
+        set(v) = prefs.edit().putBoolean("apps_limited", v).apply()
+
+    /** Package names of the apps Glider may use when [appsLimited]. */
+    var allowedApps: Set<String>
+        get() = prefs.getStringSet("allowed_apps", emptySet())!!.toSet()
+        set(v) = prefs.edit().putStringSet("allowed_apps", v).apply()
+
+    // --- People and calls ------------------------------------------------------------------------
+
+    /** How a voice call goes: a normal phone call (default) or WhatsApp. Video calls use WhatsApp. */
+    var callVia: CallVia
+        get() = runCatching { CallVia.valueOf(prefs.getString("call_via", null) ?: CallVia.PHONE.name) }.getOrDefault(CallVia.PHONE)
+        set(v) = prefs.edit().putString("call_via", v.name).apply()
+
+    /** Which app messages go through; null lets Glider follow the task. */
+    var messageVia: MessageVia?
+        get() = prefs.getString("message_via", null)?.let { runCatching { MessageVia.valueOf(it) }.getOrNull() }
+        set(v) = prefs.edit().apply { if (v == null) remove("message_via") else putString("message_via", v.name) }.apply()
+
+    /** Names the user calls people by ("beta", "doctor sahab"), each tied to a contact. Kept on the phone only. */
+    var nicknames: List<Nickname>
+        get() = runCatching {
+            val arr = JSONArray(prefs.getString("nicknames", "[]"))
+            (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Nickname(o.getString("nick"), o.getString("id"), o.getString("name")) } }
+        }.getOrDefault(emptyList())
+        set(v) {
+            val arr = JSONArray()
+            v.forEach { arr.put(JSONObject().put("nick", it.nick).put("id", it.contactId).put("name", it.contactName)) }
+            prefs.edit().putString("nicknames", arr.toString()).apply()
+        }
+
+    // --- Listening -------------------------------------------------------------------------------
+
+    /** Waits longer before deciding the user has finished speaking: for people who pause mid-sentence. */
+    var patientListening: Boolean
+        get() = prefs.getBoolean("patient_listening", false)
+        set(v) = prefs.edit().putBoolean("patient_listening", v).apply()
+
+    /** "Hey Glider": listen for the name, on the phone only, while this is on. Off by default. */
+    var wakeWordOn: Boolean
+        get() = prefs.getBoolean("wake_on", false)
+        set(v) = prefs.edit().putBoolean("wake_on", v).apply()
+
+    /** The name Glider answers to, as the user typed it. */
+    var wakeName: String
+        get() = prefs.getString("wake_name", "Glider") ?: "Glider"
+        set(v) = prefs.edit().putString("wake_name", v.trim().ifEmpty { "Glider" }).apply()
+
+    /** How the recognizer heard the user say the name, from their recordings; also listened for. */
+    var wakeHeard: Set<String>
+        get() = prefs.getStringSet("wake_heard", emptySet())!!.toSet()
+        set(v) = prefs.edit().putStringSet("wake_heard", v).apply()
+
+    /** 0 (wakes only when sure) to 2 (wakes more easily). */
+    var wakeSensitivity: Int
+        get() = prefs.getInt("wake_sensitivity", 1)
+        set(v) = prefs.edit().putInt("wake_sensitivity", v.coerceIn(0, 2)).apply()
+
+    /** Which speech model listens for the name (see WakeModel). */
+    var wakeModel: String
+        get() = prefs.getString("wake_model", "") ?: ""
+        set(v) = prefs.edit().putString("wake_model", v).apply()
+
+    // --- Family lock -----------------------------------------------------------------------------
+
+    /** A PIN that guards Glider's settings, set by whoever looks after the phone. Stored as a salted hash. */
+    val settingsLocked: Boolean get() = prefs.getString("pin_hash", null) != null
+
+    fun setSettingsPin(pin: String?) {
+        if (pin == null) {
+            prefs.edit().remove("pin_hash").remove("pin_salt").apply()
+            return
+        }
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        prefs.edit()
+            .putString("pin_salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+            .putString("pin_hash", pinHash(pin, salt))
+            .apply()
+    }
+
+    fun checkSettingsPin(pin: String): Boolean {
+        val hash = prefs.getString("pin_hash", null) ?: return true
+        val salt = Base64.decode(prefs.getString("pin_salt", "") ?: "", Base64.NO_WRAP)
+        return java.security.MessageDigest.isEqual(hash.toByteArray(), pinHash(pin, salt).toByteArray())
+    }
+
+    private fun pinHash(pin: String, salt: ByteArray): String {
+        val spec = javax.crypto.spec.PBEKeySpec(pin.toCharArray(), salt, 120_000, 256)
+        val key = javax.crypto.SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+        return Base64.encodeToString(key, Base64.NO_WRAP)
+    }
+
     fun providerConfig(kind: ProviderKind = providerKind) =
         ProviderConfig(kind, model(kind), apiKey(kind), baseUrl(kind))
 }
+
+/** A name the user calls someone by, tied to a contact. */
+data class Nickname(val nick: String, val contactId: String, val contactName: String)
 
 /** When Glider talks back. */
 enum class TalkBack {

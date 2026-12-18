@@ -1,5 +1,6 @@
 package app.glider.agent.access
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
@@ -89,9 +90,27 @@ class GliderAccessibilityService : AccessibilityService() {
         overlay = Overlay(this)
         // Glider's own screen may already be open (the user just turned Glider on from it).
         overlay.appOpen(MainActivity.inFront || CommandActivity.inFront || ListenActivity.active)
-        overlay.showBubble()
+        applyOnScreen()
         runCatching { accessibilityButtonController.registerAccessibilityButtonCallback(buttonCallback) }
         current.value = this
+    }
+
+    /**
+     * The user's "Show on screen" choices: the bubble, and Android's accessibility button. Without
+     * the button flag Android drops Glider from its accessibility button and shortcut.
+     */
+    fun applyOnScreen() {
+        val s = GliderApp.settings
+        overlay.bubbleEnabled(s.showBubble)
+        runCatching {
+            val info = serviceInfo
+            val flag = AccessibilityServiceInfo.FLAG_REQUEST_ACCESSIBILITY_BUTTON
+            val wanted = if (s.showAccessibilityButton) info.flags or flag else info.flags and flag.inv()
+            if (wanted != info.flags) {
+                info.flags = wanted
+                serviceInfo = info
+            }
+        }
     }
 
     /**

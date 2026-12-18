@@ -239,8 +239,24 @@ class Overlay(private val service: GliderAccessibilityService) {
 
     // --- Bubble ----------------------------------------------------------------------------
 
+    /** The user's "Show on screen" choice for the bubble. */
+    private var bubbleOn = true
+
+    /** Shows or removes the bubble for good (until turned back on in Settings). */
+    fun bubbleEnabled(on: Boolean) = ui {
+        bubbleOn = on
+        if (on) {
+            showBubble()
+        } else {
+            remove(bubble)
+            bubble = null
+            refreshRegions()
+        }
+    }
+
     @SuppressLint("ClickableViewAccessibility")
     fun showBubble() = ui {
+        if (!bubbleOn) return@ui
         if (bubble != null) {
             bubble?.visibility = if (appOpen) View.GONE else View.VISIBLE
             return@ui

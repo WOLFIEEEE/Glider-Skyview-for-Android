@@ -1,5 +1,8 @@
 package app.glider.core.safety
 
+import app.glider.core.commands.GlobalAction
+import app.glider.core.commands.MessageVia
+import app.glider.core.commands.CallVia
 import app.glider.core.commands.Command
 import app.glider.core.commands.Target
 import app.glider.core.screen.Element
@@ -55,6 +58,8 @@ class SafetyGate(
     /** Ask before a call or video call. Off: call when the task asked to call someone. */
     var askBeforeCalls: Boolean = true,
     private val moneyPackages: Set<String> = DEFAULT_MONEY_PACKAGES,
+    /** The apps the user lets Glider use; every app by default. */
+    var apps: AppAccess = AppAccess.ALL,
 ) {
     fun check(cmd: Command.Acting, target: Element?, obs: Observation, scope: TaskScope = TaskScope.NONE): Verdict {
         deny(cmd, target, obs)?.let { return Verdict.Deny(it) }
@@ -85,9 +90,11 @@ class SafetyGate(
     private fun deny(cmd: Command.Acting, target: Element?, obs: Observation): String? {
         pointOf(cmd)?.let { (x, y) -> if (obs.inOwnRegion(x, y)) return "that is Glider's own control" }
         if (target != null && target.packageName == ownPackage) return "that is Glider's own control"
+        if (apps.limited) outsideApps(cmd, target, obs)?.let { return it }
 
         val adult = when (cmd) {
             is Command.Type -> ContentFilter.isAdult(cmd.text)
+            is Command.Message -> ContentFilter.isAdult(cmd.text)
             is Command.Open -> ContentFilter.isAdult(cmd.target)
             is Command.Tap, is Command.LongPress, is Command.DoubleTap -> target != null && ContentFilter.isAdult(target.gateText)
             else -> false
@@ -112,8 +119,32 @@ class SafetyGate(
         return null
     }
 
+    /** Why [cmd] would leave the apps the user allowed, or null. */
+    private fun outsideApps(cmd: Command.Acting, target: Element?, obs: Observation): String? {
+        val only = "Glider may only use ${apps.list} (Settings › Apps Glider may use)"
+        return when (cmd) {
+            is Command.Global ->
+                if (cmd.action == GlobalAction.BACK || cmd.action == GlobalAction.HOME) null else "it opens Android's own screens. $only"
+            is Command.Open -> if (apps.allowsOpen(cmd.target)) null else "\"${cmd.target.take(40)}\" is not allowed. $only"
+            is Command.Call -> {
+                val via = if (cmd.video) CallVia.WHATSAPP else cmd.via ?: CallVia.PHONE
+                if (apps.allowsCall(via)) null else "it needs ${via.title}. $only"
+            }
+            is Command.Message -> {
+                val via = cmd.via ?: MessageVia.WHATSAPP
+                if (apps.allowsMessage(via)) null else "it needs ${via.title}. $only"
+            }
+            else -> {
+                val pkg = target?.packageName?.takeIf { it.isNotEmpty() } ?: obs.packageName
+                if (apps.allows(pkg)) null else "this screen is in ${obs.appLabel.ifBlank { pkg }}, which is not allowed: go back or open an allowed app. $only"
+            }
+        }
+    }
+
     private fun ask(cmd: Command.Acting, target: Element?, obs: Observation): Verdict.Confirm? {
         val name = target?.label?.ifBlank { target.hint }?.take(40).orEmpty()
+
+        if (cmd is Command.Call) return Verdict.Confirm(callQuestion(cmd), Risk.CALL)
 
         when (cmd) {
             is Command.Type -> {
@@ -155,6 +186,16 @@ class SafetyGate(
         if (permissionContext && PERMISSION_WORDS.containsMatchIn(words)) return Risk.PERMISSION
         for ((risk, rx) in RISK_WORDS) if (rx.containsMatchIn(words)) return risk
         return null
+    }
+
+    /** "Call Mummy Jio?", "Video call Papa on WhatsApp?" */
+    fun callQuestion(cmd: Command.Call): String {
+        val who = cmd.contact?.name ?: cmd.name
+        return when {
+            cmd.video -> "Video call $who on WhatsApp?"
+            cmd.via == CallVia.WHATSAPP -> "Call $who on WhatsApp?"
+            else -> "Call $who?"
+        }
     }
 
     /** The question an ask shows for this command, e.g. Tap "Send"? */

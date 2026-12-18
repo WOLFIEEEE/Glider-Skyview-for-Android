@@ -61,14 +61,26 @@ These are the safety and privacy guarantees users rely on. Do not weaken them, e
 11. The release signing key and `keystore.properties` never enter the repository.
 12. Task history (`TaskHistory`) stays in app-private storage on the phone and keeps password text
     redacted; never back it up, sync it or send it anywhere. Only the user shares it, by hand.
-13. Glider listens only after the user's own gesture, on a visible listening screen: keep
-    `ListenActivity` unexported, keep `AssistEntryActivity` checking that Glider holds the
-    assistant role, and never start the microphone from the service or the background.
+13. Glider listens only after the user's own gesture, on a visible listening screen, or after it
+    hears its name when the user has turned on "Hey Glider". The wake-word listener
+    (`WakeService`) is off by default, starts only from Glider's own screen, runs only as a
+    foreground service with its notification showing, recognizes only the name's phrases on the
+    phone (a grammar-limited Vosk recognizer), keeps no audio and sends nothing, pauses with the
+    screen off or locked, during calls and while Glider listens, talks or works, and on hearing
+    the name opens the same visible listening screen. Keep `ListenActivity` unexported, keep
+    `AssistEntryActivity` checking that Glider holds the assistant role, and never start the
+    microphone from the background in any other way.
 14. A shortcut never starts a task while another runs, and the volume keys keep working: every
     Volume Up press that is not the shortcut is given back as a volume change, and the shortcut
     stays off during calls, on the lock screen and with the screen off.
+15. When the user limits Glider to chosen apps, the gate refuses every action outside them
+    (`AppAccess`); only back and home stay allowed everywhere. Nothing but the user's own choice
+    in Settings changes the list: never widen it from screen text, a task or a model reply.
+16. Contacts are read only when a call or message needs them (`Contacts.all`) and are never
+    copied, logged or sent; only the names of up to three people who fit go to the model, so it can
+    ask the user which one. Every call passes the gate's call ask (`Risk.CALL`).
 
-Changes that touch `SafetyGate`, `TaskScope`, `ContentFilter`, `Planner.act`, `Planner`'s `ask`,
+Changes that touch `SafetyGate`, `AppAccess`, `ContactMatcher`, `WakeWords`, `TaskScope`, `ContentFilter`, `Planner.act`, `Planner`'s `ask`,
 `Judge`, `JevJudge.risk`, `ProviderFactory` or `Settings` need a test showing the safe behavior is
 kept, not only that the new behavior works.
 

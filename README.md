@@ -43,6 +43,15 @@ More in [docs/screenshots](docs/screenshots), including first run and a tablet.
   Passwords, account changes, permissions and installs always ask.
 * **Talks with you.** It answers out loud and, when your request is unclear, asks you a short
   question ("Which John?", "What should the message say?") and listens for the answer.
+* **Calls and messages people by name.** "Call Mummy", "Papa ko video call karo", "message Rahul
+  I'm home": Glider finds the person in your contacts (in English or Indian scripts, or by a
+  nickname you gave), asks which one when several fit, and uses the app you chose: normal calls or
+  WhatsApp, video calls on WhatsApp, messages on WhatsApp or SMS.
+* **Stays where you put it.** Limit Glider to a few apps (say YouTube, WhatsApp and Phone) and it
+  will not open or touch anything else. Hide its bubble and button if you prefer.
+* **"Hey Glider" (optional).** Start Glider by saying its name, listened for on the phone only.
+* **Made for the whole family.** Big Call and Video buttons for your people, patient listening for
+  slow speakers, and a family PIN that keeps the settings as a helper left them.
 * **You stay in control.** Tap **Stop**, press **Volume Down twice**, or just touch the screen.
 * **Private by design.** Nothing is sent when no task runs. Password fields are never read.
   No analytics, no tracking.
@@ -189,6 +198,45 @@ English ("WhatsApp kholo", "अम्मा को मैसेज भेजो"
 * **Opening an app is instant** in Hindi too: "YouTube kholo" or "YouTube खोलो" opens it without
   asking the model.
 
+## For families and older users
+
+Glider can be set up by a son, daughter or carer for someone who finds phones hard.
+
+* **People and calls** (Settings): allow contacts, choose **normal phone call** or **WhatsApp
+  call** for calls (video calls use WhatsApp), and **WhatsApp**, **SMS** or "let Glider choose" for
+  messages. Glider reads contacts only to find who you mean and keeps no copy. "Call Mummy" with
+  two Mummies asks *"Mummy Jio or Mummy Office?"* in your language; a name it cannot find, it says
+  so rather than guessing.
+* **Names you use**: tie "beta", "बेटा" or "doctor sahab" to a contact. These people also get large
+  **Call** and **Video** buttons on Glider's home screen.
+* **Apps Glider may use**: *All apps*, or only the ones you tick. Glider will not open or act in any
+  other app (going back and home always work), and the AI is told the list, so it says when a task
+  needs an app you have not allowed.
+* **Show on screen**: hide the bubble, Android's accessibility button, or both. Glider then starts
+  from Volume Up, the assistant gesture, "Hey Glider" or its app.
+* **Wait longer when I pause** (Voice and shortcuts): gives slow or thoughtful speakers more time
+  before Glider decides they have finished.
+* **Family lock**: a 4–8 digit PIN guards Glider's settings. Tasks, talking and the people buttons
+  keep working. Removing Glider's data is the only way to reset a forgotten PIN.
+
+### "Hey Glider"
+
+Off by default. Turn it on in Settings › "Hey Glider":
+
+1. Choose the language you will say the name in: **English (India)** (37 MB) or **Hindi** (44 MB).
+   The small speech model (Vosk, Apache 2.0) is downloaded once from alphacephei.com and checked
+   against its published SHA-256.
+2. Optionally change the name ("Jarvis", "सखी"…), then **Record** yourself saying "Hey Glider"
+   three times so it learns how you say it, and **Try it**.
+3. Switch on **Listen for "Hey Glider"**.
+
+It listens for the name only, on the phone: the recognizer cannot write down anything else, no
+audio is kept, and nothing is sent anywhere. While it is on, a notification shows and Android
+shows its microphone dot. It pauses with the screen off or locked, during calls, and while Glider
+itself listens, talks or works; after a restart, open Glider once to turn it back on. It uses
+some battery while the screen is on, and it is less sharp than "Hey Google" or Alexa, which use a
+special low-power chip that only built-in assistants may use.
+
 ## Privacy: what leaves your phone
 
 | Sent to | What | When |
@@ -199,6 +247,10 @@ English ("WhatsApp kholo", "अम्मा को मैसेज भेजो"
 | Your phone's text-to-speech | Glider's replies, to read them aloud | only while a task talks back |
 | Hugging Face (`huggingface.co` and its download servers) | a request for the model file; nothing about you or your tasks | only when you download an on-phone model |
 | Nobody (On this phone model) | your tasks and screens stay on the phone | always, with that model |
+| The model you chose | the names of up to three contacts that fit a name you said, so it can ask which one | only when a call or message fits several people |
+| Nobody (contacts) | your contacts are read on the phone to find who you mean; no copy is kept | only for a call or message by name |
+| alphacephei.com | a request for the "Hey Glider" speech model; nothing about you | only when you download it |
+| Nobody ("Hey Glider") | listening for the name happens on the phone; nothing is recorded or sent | while "Hey Glider" is on |
 | Nobody (kept on your phone) | your last 30 tasks and their steps | until you clear them or uninstall |
 | Anyone | anything | never, when no task runs |
 

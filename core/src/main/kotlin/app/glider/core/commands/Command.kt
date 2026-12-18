@@ -36,6 +36,27 @@ sealed interface Command {
     /** An app by name or package, or a URL. */
     data class Open(val target: String, override val source: String) : Acting
 
+    /**
+     * A call to a contact, by the name the user used. [via] is the app the model named, or null
+     * for the user's preference. [contact] is filled in once Glider has found the person.
+     */
+    data class Call(
+        val name: String,
+        val video: Boolean,
+        val via: CallVia?,
+        override val source: String,
+        val contact: Contact? = null,
+    ) : Acting
+
+    /** Opens a chat with a contact with [text] written in, ready to send; sending is a separate tap. */
+    data class Message(
+        val name: String,
+        val text: String,
+        val via: MessageVia?,
+        override val source: String,
+        val contact: Contact? = null,
+    ) : Acting
+
     data class Wait(val ms: Long, override val source: String) : Command
     data class Say(val text: String, override val source: String) : Command
 
@@ -53,3 +74,12 @@ sealed interface Target {
 enum class Direction { UP, DOWN, LEFT, RIGHT }
 
 enum class GlobalAction { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
+
+/** How a call is placed. */
+enum class CallVia(val title: String) { PHONE("a normal phone call"), WHATSAPP("WhatsApp") }
+
+/** Which app a message is written in. */
+enum class MessageVia(val title: String) { WHATSAPP("WhatsApp"), SMS("Messages (SMS)") }
+
+/** A person in the phone's contacts. Glider reads them when needed and keeps no copy. */
+data class Contact(val id: String, val name: String, val nicknames: List<String> = emptyList())

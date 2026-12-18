@@ -1,5 +1,9 @@
 package app.glider.core.agent
 
+import app.glider.core.people.ContactMatcher
+import app.glider.core.commands.Contact
+import app.glider.core.commands.MessageVia
+import app.glider.core.commands.CallVia
 import app.glider.core.commands.Command
 import app.glider.core.commands.CommandParser
 import app.glider.core.commands.LineSplitter
@@ -44,6 +48,9 @@ interface Device {
 
     /** True when [name] is an installed app's name, so "open <name>" can skip the model. */
     fun isAppName(name: String): Boolean = false
+
+    /** The phone's contacts, with the user's nicknames; null when Glider may not read them. */
+    suspend fun contacts(): List<Contact>? = null
 }
 
 data class ExecResult(val ok: Boolean, val detail: String = "") {
@@ -114,6 +121,10 @@ data class PlannerConfig(
     val doneNeedsAction: Boolean = false,
     /** The language the user chose to speak (an English name, like "Hindi"), or null for any. */
     val replyLanguage: String? = null,
+    /** How calls and messages go, unless the task names an app. Video calls use WhatsApp. */
+    val callVia: CallVia = CallVia.PHONE,
+    /** null: the model picks the app (usually the one the user names). */
+    val messageVia: MessageVia? = null,
 )
 
 /**
@@ -169,16 +180,22 @@ class Planner(
             onEvent(AgentEvent.Status("Running \"${lines.joinToString("; ")}\""))
             val obs = device.observe()
             val turn = Turn(0, obs, null, task)
+            var needsModel = false
             for (line in lines) {
                 try {
                     turn.handle(line)
                 } catch (e: EndTurn) {
                     e.outcome?.let { return it }
                     val last = history.lastOrNull().orEmpty()
-                    if (!last.startsWith("ok:")) return Outcome.Stopped(last.ifEmpty { "Stopped." })
+                    // Several contacts fit: the model asks which one, in the user's language.
+                    if (last.startsWith(PEOPLE_CHOICE)) {
+                        needsModel = true
+                        break
+                    }
+                    if (!last.startsWith("ok:")) return Outcome.Stopped(plainReason(last))
                 }
             }
-            return Outcome.Done("Done: ${lines.joinToString("; ")}")
+            if (!needsModel) return Outcome.Done(instantSummary(lines))
         }
 
         var idle = 0
@@ -287,7 +304,7 @@ class Planner(
         suspend fun plan(task: String): Outcome? {
             val request = LlmRequest(
                 system = Prompt.system(config.promptStyle),
-                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers, config.promptStyle, config.replyLanguage),
+                text = Prompt.context(task, obs, n, config.maxTurns, history, notes, answers, config.promptStyle, config.replyLanguage, userSettings()),
                 imageJpeg = obs.jpeg,
             )
             onEvent(AgentEvent.Planning(n, request.text, request.imageJpeg?.size ?: 0))
@@ -387,10 +404,11 @@ class Planner(
             throw EndTurn()
         }
 
-        private suspend fun act(cmd: Command.Acting) {
+        private suspend fun act(planned: Command.Acting) {
             awaitCheck()
             if (acted >= config.maxActionsPerTurn) throw EndTurn()
             device.takeover()?.let { throw EndTurn(Outcome.Stopped(it)) }
+            val cmd = findPerson(planned)
 
             val (target, problem) = resolve(cmd, obs)
             if (problem != null) {
@@ -429,8 +447,60 @@ class Planner(
             history += if (result.ok) "ok: ${cmd.source}" else "failed: ${cmd.source} (${result.detail})"
             if (!result.ok) throw EndTurn()
             // The rest of this plan was written for a screen that is gone.
-            if (cmd is Command.Open || cmd is Command.Global || cmd is Command.Enter) throw EndTurn()
+            if (cmd is Command.Open || cmd is Command.Global || cmd is Command.Enter || cmd is Command.Call || cmd is Command.Message) {
+                throw EndTurn()
+            }
         }
+
+        /**
+         * A call or message with the person found in the phone's contacts, and the app it goes
+         * through. When several people fit, or none, the model hears it and asks or explains;
+         * only the names of the few that fit are shown to it.
+         */
+        private suspend fun findPerson(cmd: Command.Acting): Command.Acting {
+            val (name, what) = when (cmd) {
+                is Command.Call -> cmd.name to if (cmd.video) "video call" else "call"
+                is Command.Message -> cmd.name to "message"
+                else -> return cmd
+            }
+            fun stop(note: String): Nothing {
+                failed = true
+                history += note
+                onEvent(AgentEvent.Acted(n, cmd.source, false, note, 0, null))
+                throw EndTurn()
+            }
+            val all = device.contacts()
+                ?: stop("failed: $what \"$name\" (Glider may not read your contacts yet: allow it in Glider's Settings › People and calls)")
+            return when (val m = ContactMatcher.match(name, all)) {
+                is ContactMatcher.Match.Found -> when (cmd) {
+                    is Command.Call -> cmd.copy(contact = m.contact, via = if (cmd.video) CallVia.WHATSAPP else cmd.via ?: config.callVia)
+                    is Command.Message -> cmd.copy(contact = m.contact, via = cmd.via ?: config.messageVia ?: MessageVia.WHATSAPP)
+                    else -> cmd
+                }
+                is ContactMatcher.Match.Several ->
+                    stop("$PEOPLE_CHOICE $what \"$name\": ${m.contacts.joinToString(", ") { "\"${it.name}\"" }} all fit. Ask the user which one, then write the command again with that exact name.")
+                ContactMatcher.Match.None ->
+                    stop("failed: $what \"$name\" (no contact is named \"$name\")")
+            }
+        }
+    }
+
+    /** The user's settings the model must follow: allowed apps, and how calls and messages go. */
+    private fun userSettings(): List<String> = buildList {
+        val apps = gate.apps
+        if (apps.limited) {
+            add("Apps you may use: ${apps.list}. Never open or use any other app. If the task needs another app, say so in one sentence and write done.")
+        }
+        add("Calls go through ${config.callVia.title}; video calls through WhatsApp.")
+        config.messageVia?.let { add("Messages go through ${it.title}.") }
+    }
+
+    private fun instantSummary(lines: List<String>): String = "Done: ${lines.joinToString("; ")}"
+
+    /** A history line as words for the user: 'refused: open "Chrome" (Chrome is not allowed…)' → its reason. */
+    private fun plainReason(line: String): String {
+        val reason = Regex("""^(?:refused|failed): .*? \((.+)\)$""").find(line)?.groupValues?.get(1)
+        return (reason ?: line).ifEmpty { "Stopped." }.replaceFirstChar { it.uppercase() }.let { if (it.endsWith(".") || it.endsWith(")")) it else "$it." }
     }
 
     private fun statusOf(cmd: Command.Acting, target: Element?): String {
@@ -446,10 +516,15 @@ class Planner(
             is Command.Enter -> "Pressing Enter"
             is Command.Global -> cmd.action.name.lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }
             is Command.Open -> "Opening ${cmd.target.take(40)}"
+            is Command.Call -> (if (cmd.video) "Video calling " else "Calling ") + (cmd.contact?.name ?: cmd.name).take(30)
+            is Command.Message -> "Writing to ${(cmd.contact?.name ?: cmd.name).take(30)}"
         }
     }
 
     companion object {
+        /** How the history marks a call or message that waits for the user to pick the person. */
+        const val PEOPLE_CHOICE = "choose a person:"
+
         /**
          * Which taps the judge's risk check looks at: taps on things that read like a button or a
          * menu item (a short label, or none), which is where Send, Delete or Pay live in any
@@ -492,7 +567,7 @@ class Planner(
                     ?: (obs.focused?.let { it to null } ?: (null to "no field is focused; use type #N \"text\""))
                 is Command.Clear -> ref(cmd.element)
                 is Command.Enter -> obs.focused to null
-                is Command.Global, is Command.Open -> null to null
+                is Command.Global, is Command.Open, is Command.Call, is Command.Message -> null to null
             }
         }
     }
@@ -513,6 +588,7 @@ object InstantCommands {
         if (Regex("""^(?:show |open |pull down )?(?:the |my )?notifications?(?: shade| panel)?$""").matches(t)) {
             return listOf("notifications")
         }
+        call(t, task)?.let { return listOf(it) }
         val open = Regex("""^(?:open|launch|start) (?:the )?(.+?)(?: app)?$""").find(t)
             // Hindi, in Latin letters or Devanagari: "YouTube kholo", "WhatsApp खोलो".
             ?: Regex("""^(.+?)(?: app)? (?:kholo|khol do|kholiye|kholna|खोलो|खोल दो|खोलिए|खोलना)$""").find(t)
@@ -526,6 +602,36 @@ object InstantCommands {
                 val shown = if (start >= 0) original.substring(start, start + name.length) else name
                 return listOf("open \"$shown\"")
             }
+        }
+        return null
+    }
+
+    /**
+     * "call mummy", "video call papa on whatsapp", "mummy ko call karo", "पापा को फ़ोन लगाओ":
+     * a call to one person, with the name as the user wrote it.
+     */
+    private fun call(t: String, task: String): String? {
+        val whatsapp = Regex("""\s+(?:on|par|pe|पर|पे) (?:whatsapp|व्हाट्सएप|वॉट्सऐप)$""")
+        val onWhatsapp = whatsapp.containsMatchIn(t)
+        val s = whatsapp.replace(t, "")
+        val video = """(?:video ?call|vc|वीडियो कॉल)"""
+        val voice = """(?:call|phone|fone|ring|dial|कॉल|फोन|फ़ोन)"""
+        val please = """(?:karo|kar do|kardo|lagao|laga do|kijiye|karna|milao|करो|कर दो|लगाओ|लगा दो|कीजिए|मिलाओ)"""
+        val patterns = listOf(
+            Regex("""^$video (.+)$""") to true,
+            Regex("""^(?:call|phone|ring|dial) (.+)$""") to false,
+            Regex("""^(.+?) (?:ko|को) $video $please$""") to true,
+            Regex("""^(.+?) (?:ko|को) $voice $please$""") to false,
+        )
+        for ((rx, isVideo) in patterns) {
+            val name = rx.find(s)?.groupValues?.get(1)?.trim() ?: continue
+            val compound = Regex("""\b(?:and|then|and say|to say|aur|or|और|फिर)\b|,""").containsMatchIn(name)
+            if (compound || name.isEmpty() || name.split(' ').size > 4) return null
+            // The name as the user wrote it, keeping their capitals.
+            val start = task.lowercase().indexOf(name)
+            val shown = if (start >= 0) task.substring(start, start + name.length) else name
+            val via = if (onWhatsapp && !isVideo) " whatsapp" else ""
+            return (if (isVideo) "video call" else "call") + " \"$shown\"" + via
         }
         return null
     }

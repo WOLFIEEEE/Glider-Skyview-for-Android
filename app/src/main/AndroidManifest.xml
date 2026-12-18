@@ -5,9 +5,19 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- To say "waiting for Wi-Fi" while an on-phone model download is held for Wi-Fi. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Calls and messages by name: read contacts when needed (no copy), and start a phone call. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- "Hey Glider": a visible foreground service that listens for the name, only while turned on. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- `open "App name"` looks up launchable apps; speech uses the system recognizer and voice. -->
     <queries>
+        <!-- WhatsApp calls and chats with a contact. -->
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
@@ -101,5 +111,11 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/accessibility_service_config" />
         </service>
+
+        <!-- Started only from Glider's own screen, with its notification showing the whole time. -->
+        <service
+            android:name=".wake.WakeService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
     </application>
 </manifest>

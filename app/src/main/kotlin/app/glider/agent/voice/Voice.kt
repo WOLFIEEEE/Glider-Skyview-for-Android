@@ -69,6 +69,9 @@ class Voice(context: Context) {
         if (waiting.isEmpty()) scope.launch { releaseFocus() }
     }
 
+    /** True while Glider is talking, so "Hey Glider" does not wake on Glider's own voice. */
+    val speaking: Boolean get() = waiting.isNotEmpty()
+
     /** Says [text] without waiting. */
     fun speak(text: String) {
         scope.launch { speakAndWait(text) }

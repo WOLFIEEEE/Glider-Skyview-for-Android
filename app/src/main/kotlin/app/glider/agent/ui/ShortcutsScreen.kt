@@ -99,6 +99,7 @@ fun ShortcutsScreen(onBack: () -> Unit) {
     var talkBack by remember { mutableStateOf(settings.talkBack) }
     var speed by remember { mutableStateOf(settings.voiceSpeed) }
     var language by remember { mutableStateOf(SpokenLanguage.of(settings.speechLanguage)) }
+    var patient by remember { mutableStateOf(settings.patientListening) }
     var pickLanguage by remember { mutableStateOf(false) }
     LifecycleResumeEffect(Unit) {
         assistant = isAssistant(context) // the user may have just changed it in Android's settings
@@ -121,13 +122,18 @@ fun ShortcutsScreen(onBack: () -> Unit) {
             Column {
                 SectionLabel("Language you speak")
                 Card {
-                    ListRow(
-                        language?.let { "${it.native} · ${it.english}" } ?: "Phone’s language",
-                        "Glider listens for it and answers in it",
-                        icon = GliderIcons.Mic,
-                        onClick = { pickLanguage = true },
-                        divider = false,
-                    )
+                    Column {
+                        ListRow(
+                            language?.let { "${it.native} · ${it.english}" } ?: "Phone’s language",
+                            "Glider listens for it and answers in it",
+                            icon = GliderIcons.Mic,
+                            onClick = { pickLanguage = true },
+                        )
+                        ListRow(
+                            "Wait longer when I pause", "For people who stop to think mid-sentence", GliderIcons.Pause, divider = false,
+                            trailing = { GliderSwitch(patient, { patient = it; settings.patientListening = it }, "Wait longer when I pause") },
+                        )
+                    }
                 }
                 Text(
                     "Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Malayalam, Punjabi, Odia and Urdu work, and so does mixing in English. Your phone’s speech recognizer does the listening: Google’s works for all of these; for some, Android asks to download the language once.",

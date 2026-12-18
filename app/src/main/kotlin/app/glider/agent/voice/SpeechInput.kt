@@ -65,6 +65,12 @@ class SpeechInput(
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        if (GliderApp.settings.patientListening) {
+            // For people who pause while they think: wait longer before deciding they have finished.
+            intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3_500L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3_000L)
+                .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 4_000L)
+        }
         SpokenLanguage.of(GliderApp.settings.speechLanguage)?.let {
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it.tag)
                 .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, it.tag)

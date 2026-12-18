@@ -88,6 +88,30 @@ object CommandParser {
                 if (text.isEmpty()) err("note needs \"text\"") else ok(Command.Note(text, line))
             }
             "done", "finish", "finished", "complete" -> ok(Command.Done(quotedOrRest(rest, dropRefs = false), line))
+            "call", "phone", "dial", "videocall" -> {
+                val name = rest.firstOrNull { it.quoted }?.text?.trim().orEmpty()
+                val words = rest.filter { !it.quoted }.map { it.text.lowercase().trim(',', '.') }
+                val via = when {
+                    "whatsapp" in words -> CallVia.WHATSAPP
+                    "phone" in words || "normal" in words -> CallVia.PHONE
+                    else -> null
+                }
+                if (name.isEmpty()) err("call needs \"Name\"") else ok(Command.Call(name, verb == "videocall", via, line))
+            }
+            "message", "msg", "text", "sms", "whatsapp" -> {
+                val quoted = rest.filter { it.quoted }.map { it.text.trim() }
+                val words = rest.filter { !it.quoted }.map { it.text.lowercase().trim(',', '.') }
+                val via = when {
+                    verb == "whatsapp" || "whatsapp" in words -> MessageVia.WHATSAPP
+                    verb == "sms" || "sms" in words -> MessageVia.SMS
+                    else -> null
+                }
+                if (quoted.size < 2 || quoted[0].isEmpty()) {
+                    err("message needs \"Name\" \"text\"")
+                } else {
+                    ok(Command.Message(quoted[0], quoted[1], via, line))
+                }
+            }
             else -> err("unknown command \"$verb\"")
         }
     }
@@ -158,6 +182,7 @@ object CommandParser {
             first == "long" && second in setOf("press", "tap", "click") -> "long"
             first == "double" && second in setOf("tap", "click") -> "double"
             first == "quick" && second == "settings" -> "quicksettings"
+            first == "video" && second in setOf("call", "calls") -> "videocall"
             first in setOf("go", "press", "key", "tap") &&
                 second in setOf("back", "home", "enter", "recents", "return") -> second!!
             else -> null

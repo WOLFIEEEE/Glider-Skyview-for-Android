@@ -1,5 +1,6 @@
 package app.glider.agent.ui
 
+import app.glider.agent.wake.WakeService
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -29,6 +30,11 @@ sealed interface Route {
     data object Shortcuts : Route
     data object Privacy : Route
     data object About : Route
+    data object OnScreen : Route
+    data object Apps : Route
+    data object People : Route
+    data object Wake : Route
+    data object FamilyLock : Route
 }
 
 class MainActivity : ComponentActivity() {
@@ -62,6 +68,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         AgentController.prewarm()
         inFront = true
+        // "Hey Glider" can start only while Glider is on screen: pick it up again after a restart.
+        WakeService.start(this)
         GliderAccessibilityService.instance.value?.overlay?.appOpen(true)
     }
 
@@ -75,7 +83,10 @@ class MainActivity : ComponentActivity() {
     private fun route(intent: Intent?) {
         val id = intent?.getLongExtra(EXTRA_TASK_ID, 0L) ?: 0L
         if (id != 0L) stack.value = listOf(Route.Home, Route.Task(id))
-        if (intent?.getStringExtra(EXTRA_ROUTE) == "model") stack.value = listOf(Route.Home, Route.Settings, Route.Model)
+        when (intent?.getStringExtra(EXTRA_ROUTE)) {
+            "model" -> stack.value = listOf(Route.Home, Route.Settings, Route.Model)
+            "wake" -> stack.value = listOf(Route.Home, Route.Settings, Route.Wake)
+        }
     }
 
     private fun push(r: Route) {
@@ -111,14 +122,22 @@ class MainActivity : ComponentActivity() {
             )
             Route.AllTasks -> AllTasksScreen(onBack = { pop() }, onTask = { push(Route.Task(it)) })
             is Route.Task -> TaskScreen(r.id, onBack = { pop() }, onStarted = { started() })
-            Route.Settings -> SettingsScreen(
-                onBack = { pop() },
-                onModel = { push(Route.Model) },
-                onChecker = { push(Route.Checker) },
-                onShortcuts = { push(Route.Shortcuts) },
-                onPrivacy = { push(Route.Privacy) },
-                onAbout = { push(Route.About) },
-            )
+            Route.Settings -> PinGate(onBack = { pop() }) {
+                SettingsScreen(
+                    onBack = { pop() },
+                    onModel = { push(Route.Model) },
+                    onChecker = { push(Route.Checker) },
+                    onShortcuts = { push(Route.Shortcuts) },
+                    onPrivacy = { push(Route.Privacy) },
+                    onAbout = { push(Route.About) },
+                    onOpen = { push(it) },
+                )
+            }
+            Route.OnScreen -> OnScreenScreen(onBack = { pop() })
+            Route.Apps -> AppsScreen(onBack = { pop() })
+            Route.People -> PeopleScreen(onBack = { pop() })
+            Route.Wake -> WakeScreen(onBack = { pop() })
+            Route.FamilyLock -> FamilyLockScreen(onBack = { pop() })
             Route.Model -> ModelScreen(onBack = { pop() })
             Route.Checker -> CheckerScreen(onBack = { pop() })
             Route.Shortcuts -> ShortcutsScreen(onBack = { pop() })

@@ -212,6 +212,7 @@ fun HomeScreen(onSettings: () -> Unit, onTask: (Long) -> Unit, onAllTasks: () ->
                 }
             }
         }
+        if (settings.nicknames.isNotEmpty()) item { FavouritePeople(onStarted) }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Recent", style = MaterialTheme.typography.titleMedium, color = C.Ink, modifier = Modifier.semantics { heading() })

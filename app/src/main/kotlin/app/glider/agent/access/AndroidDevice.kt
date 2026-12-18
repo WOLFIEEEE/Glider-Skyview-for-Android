@@ -1,5 +1,11 @@
 package app.glider.agent.access
 
+import app.glider.core.commands.MessageVia
+import app.glider.core.commands.Contact
+import app.glider.core.commands.CallVia
+import app.glider.agent.people.Contacts
+import app.glider.agent.people.Calls
+import android.content.Context
 import android.accessibilityservice.AccessibilityService
 import android.content.Intent
 import android.graphics.Rect as ARect
@@ -132,6 +138,8 @@ class AndroidDevice(
 
     override fun isAppName(name: String): Boolean = Apps.find(service, name) != null
 
+    override suspend fun contacts(): List<Contact>? = withContext(Dispatchers.IO) { Contacts.all(service) }
+
     private fun isLink(what: String) =
         Regex("^[a-zA-Z][a-zA-Z0-9+.-]*:").containsMatchIn(what) || Regex("""^[\w-]+(\.[\w-]+)+(/\S*)?$""").matches(what)
 
@@ -141,7 +149,7 @@ class AndroidDevice(
     override suspend fun execute(cmd: Command.Acting, target: Element?, obs: Observation): ExecResult {
         val snap = last ?: return ExecResult.fail("no screen yet")
         actionStartedAt = SystemClock.uptimeMillis()
-        if (cmd is Command.Open || cmd is Command.Global) awaitingWindowSince = actionStartedAt
+        if (cmd is Command.Open || cmd is Command.Global || cmd is Command.Call || cmd is Command.Message) awaitingWindowSince = actionStartedAt
         expectedPackage = when {
             cmd is Command.Open && !isLink(cmd.target) -> Apps.find(service, cmd.target)?.packageName
             cmd is Command.Global && cmd.action == GlobalAction.HOME -> Apps.home(service)
@@ -178,6 +186,14 @@ class AndroidDevice(
             is Command.Enter -> enter()
             is Command.Global -> ok(service.performGlobalAction(globalOf(cmd.action)), "Android refused ${cmd.action.name.lowercase()}")
             is Command.Open -> open(cmd.target)
+            is Command.Call -> {
+                val who = cmd.contact ?: return ExecResult.fail("no contact chosen")
+                Calls.call(service, who, cmd.video, cmd.via ?: CallVia.PHONE)
+            }
+            is Command.Message -> {
+                val who = cmd.contact ?: return ExecResult.fail("no contact chosen")
+                Calls.message(service, who, cmd.text, cmd.via ?: MessageVia.WHATSAPP)
+            }
         }
     }
 
@@ -335,7 +351,7 @@ object Apps {
 
     @Volatile private var cache: Pair<Long, List<App>>? = null
 
-    fun all(service: GliderAccessibilityService): List<App> {
+    fun all(service: Context): List<App> {
         cache?.let { (at, list) -> if (SystemClock.uptimeMillis() - at < 60_000) return list }
         val pm = service.packageManager
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -350,12 +366,12 @@ object Apps {
     private fun norm(s: String) = s.lowercase().replace(Regex("[^\\p{L}\\p{N}]"), "")
 
     /** The home screen's package (the launcher). */
-    fun home(service: GliderAccessibilityService): String? = runCatching {
+    fun home(service: Context): String? = runCatching {
         val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
         service.packageManager.resolveActivity(i, 0)?.activityInfo?.packageName
     }.getOrNull()
 
-    fun find(service: GliderAccessibilityService, name: String): App? {
+    fun find(service: Context, name: String): App? {
         val n = norm(name)
         if (n.isEmpty()) return null
         val apps = all(service)
@@ -364,7 +380,7 @@ object Apps {
             ?: apps.filter { norm(it.label).startsWith(n) && n.length >= 3 }.minByOrNull { it.label.length }
     }
 
-    fun closest(service: GliderAccessibilityService, name: String): List<String> {
+    fun closest(service: Context, name: String): List<String> {
         val n = norm(name)
         return all(service).sortedBy { distance(norm(it.label), n) }.take(4).map { it.label }
     }
@@ -386,6 +402,18 @@ object Apps {
 
 /** What the confirmation sheet says for each kind of risk, in plain words. */
 object ConfirmWords {
+    /** "Call Rahul Sharma?" from Glider's own call command: name the person and the app on the sheet. */
+    private fun callInfo(question: String): ConfirmInfo? {
+        val m = Regex("""^(Video call|Call) (.+?)( on WhatsApp)?\?$""").find(question) ?: return null
+        val video = m.groupValues[1] == "Video call"
+        val viaApp = if (video || m.groupValues[3].isNotEmpty()) "WhatsApp" else "Phone"
+        return ConfirmInfo(
+            viaApp, question, "Glider will", (if (video) "Video call " else "Call ") + m.groupValues[2] + if (viaApp == "WhatsApp") " on WhatsApp" else "",
+            "Glider always asks before a call, unless you turned that off for calls you ask for.",
+            if (video) "Video call" else "Call",
+        )
+    }
+
     fun of(ask: Verdict.Confirm, app: String, lastTyped: String?): ConfirmInfo {
         val action = StepWords.asked(ask.question)
         fun info(title: String, allow: String, reason: String, label: String? = "Glider will", preview: String? = action) =
@@ -398,7 +426,7 @@ object ConfirmWords {
             }
             Risk.DELETE -> info("Delete this?", "Delete", "Glider always asks before it deletes anything. It may not come back.")
             Risk.PAY -> info("Spend money?", "Continue", "Glider always asks before anything that can buy, pay or order.")
-            Risk.CALL -> info("Start a call or a text?", "Continue", "Phone numbers open in the dialer; you press call yourself.")
+            Risk.CALL -> callInfo(ask.question) ?: info("Start a call or a text?", "Continue", "Glider always asks before it calls or texts anyone.")
             Risk.ACCOUNT -> info("Change your account?", "Continue", "Glider asks before signing in or out, or changing a password.")
             Risk.PERMISSION -> info("Allow this?", "Allow", "This grants a permission or accepts terms.")
             Risk.INSTALL -> info("Install or update an app?", "Continue", "Glider asks before it installs or updates anything.")

@@ -1,5 +1,6 @@
 package app.glider.agent.run
 
+import app.glider.agent.people.AppChoice
 import app.glider.agent.voice.SpokenLanguage
 import android.os.SystemClock
 import android.util.Log
@@ -192,9 +193,13 @@ object AgentController {
             ownPackage = service.packageName,
             askBeforeMessages = settings.askBeforeMessages,
             askBeforeCalls = settings.askBeforeCalls,
+            apps = AppChoice.access(service, settings),
         )
-        val config = (plannerConfig ?: PlannerConfig(maxTurns = settings.maxTurns))
-            .copy(replyLanguage = SpokenLanguage.of(settings.speechLanguage)?.english)
+        val config = (plannerConfig ?: PlannerConfig(maxTurns = settings.maxTurns)).copy(
+            replyLanguage = SpokenLanguage.of(settings.speechLanguage)?.english,
+            callVia = settings.callVia,
+            messageVia = settings.messageVia,
+        )
         job = scope.launch {
             service.overlay.showRun(task)
             service.awaitOwnWindowsGone()

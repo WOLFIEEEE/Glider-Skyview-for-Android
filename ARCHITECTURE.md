@@ -134,6 +134,8 @@ The model writes one command per line. Coordinates are pixels in the screenshot 
 | `enter` | the keyboard's action key |
 | `back`, `home`, `recents`, `notifications`, `quicksettings` | global actions |
 | `open "App name"` / `open "https://…"` | launch an app by its visible name, or open a link |
+| `call "Name"` / `video call "Name"` [`whatsapp`\|`phone`] | call a contact by the name the user said; Glider finds them (see People and calls) |
+| `message "Name" "text"` [`whatsapp`\|`sms`] | open a chat with a contact with the text written in; sending is a separate tap |
 | `wait MS` | pause (max 10 000) |
 | `say "…"`, `note "…"`, `done "…"` | talk to the user (shown and spoken), remember something, finish |
 | `ask "…"` | ask the user a question; the answer comes back next turn |
@@ -332,6 +334,76 @@ controls first and then text, kept in screen order; the last 6 steps; the last 3
   manifest. LiteRT-LM ships 64-bit code only, so release APKs carry `arm64-v8a` (compressed, about
   15 MB) and debug builds add `x86_64` for emulators. `proguard-rules.pro` keeps
   `com.google.ai.edge.litertlm.**`, which its native code and Gson read by name.
+
+## Allowed apps (`core/safety/AppAccess`)
+
+`AppAccess` holds the packages the user ticked (null for every app), their names, and whether the
+phone, WhatsApp and SMS apps are among them; the app side (`people/AppChoice`) fills it in,
+adding the phone app's in-call screens. `SafetyGate.outsideApps` runs first in `deny`: `back` and
+`home` always pass; `open` must name an allowed app (web links are refused); `notifications`,
+`recents` and quick settings are refused; `call` and `message` need their app; every other action
+must be on a screen of an allowed package or one of Android's permission and "open with" dialogs
+(which still ask). Bans and asks apply on top, unchanged. `Planner.userSettings` puts "Apps you
+may use: …" and the call and message preferences into every context, in both prompt styles.
+
+## People and calls (`core/people`, `app/people`)
+
+* `ContactMatcher` finds who a name means, from surest to loosest: a saved nickname, the whole
+  name, the same words, words that sound the same, then a fuzzy score (Jaro-Winkler on phonetic
+  keys, with a consonant-skeleton floor). A clear winner is `Found`; close ones are `Several` (at
+  most 3, all within 0.06 of the best); otherwise `None`. `Transliterate` spells Devanagari, and
+  every other Brahmic script through the blocks' shared layout, in Latin letters; `Phonetic.key`
+  folds spellings (aa/a, sh/s, w/v, final schwa, English u for Hindi a). Politeness words (ji,
+  sahab, Dr…) are ignored.
+* `Planner.findPerson` runs before the gate for `call` and `message`: `Device.contacts()` (null
+  without permission) → match → the command gets the contact and the app (`PlannerConfig.callVia`
+  / `messageVia`; video always WhatsApp). `Several` puts "choose a person: …" with up to three
+  names into the history and ends the turn, so the model asks the user in their language; the
+  instant path hands over to the model for this. `None` and no permission stop with a plain reason.
+* Instant phrases: "call X", "video call X", "call X on whatsapp", "X ko call/phone karo/lagao",
+  "X को फ़ोन लगाओ", "X ko video call karo".
+* `SafetyGate` asks before every `call` (`Risk.CALL`: "Call Mummy Jio?", "Video call Papa on
+  WhatsApp?"); the existing "Ask before calls" switch lifts it only within the user's own
+  `TaskScope`. `message` itself sends nothing.
+* `Contacts` (app) reads `ContactsContract` on demand (30 s cache, nicknames merged), never stores
+  contacts. `Calls.call` uses `ACTION_CALL` with `CALL_PHONE` (else `ACTION_DIAL`); WhatsApp calls
+  open WhatsApp's own contact rows (`vnd.com.whatsapp.voip.call` / `.video.call`) and fall back to
+  the chat (`api.whatsapp.com/send?phone=`, E.164 via `PhoneNumberUtils`), telling the model to
+  tap the call button. `Calls.message` opens WhatsApp's chat with `text=` or `smsto:` with
+  `sms_body`.
+* Nicknames live in `SettingsStore.nicknames` (JSON: nickname, contact id, contact name) and feed
+  both the matcher and the home screen's `FavouritePeople`.
+
+## "Hey Glider" (`core/wake`, `app/wake`)
+
+* `WakeModel`: Vosk small models for English (India) and Hindi, pinned by URL, size and SHA-256.
+  `WakeModels` downloads with OkHttp, hashes while writing, unpacks only entries under the model's
+  folder (zip-slip checked, empty files kept), then writes a `.verified` marker. The Hindi model's
+  words are Devanagari, so `WakeWords.phrases` maps "glider" to "ग्लाइडर" and "hey" to "हे".
+* `WakeWords`: the phrases (name, "hey" + name, and what the user's recordings were heard as),
+  a grammar of those plus `[unk]`, and `detect`, which needs every word of a phrase, in order, at
+  or above the sensitivity's confidence (0.93 / 0.8 / 0.65). Words outside the model's vocabulary
+  are dropped by Vosk; the recordings, run through the unrestricted recognizer, supply words it
+  knows.
+* `WakeService`: a `microphone` foreground service, started only from `MainActivity` (and the
+  "Hey Glider" screen), with an ongoing notification and a Turn off action. A thread reads 16 kHz
+  PCM in 0.1 s chunks into a grammar-limited `Recognizer` with word confidences. It releases the
+  microphone while the screen is off or locked, during calls (`AudioManager.mode`), while
+  `ListenActivity` is up, a task runs, Glider talks, the accessibility service is off, or the
+  setup screen records. On a detection it frees the microphone, waits 4 s before listening again,
+  and calls `GliderAccessibilityService.startListening("wake word")` (the bound service lets Glider
+  open the listening screen from the background).
+* Dependencies: `com.alphacephei:vosk-android:0.3.75@aar` and `net.java.dev.jna:jna:5.18.1@aar`;
+  R8 keeps `com.sun.jna.**` and `org.vosk.**` (JNA direct mapping finds natives by name). They
+  add about 4 MB to the release APK.
+
+## Settings for families (`ui/ControlScreens.kt`, `ui/WakeScreen.kt`)
+
+Show on screen (`applyOnScreen`: the bubble, and `FLAG_REQUEST_ACCESSIBILITY_BUTTON` toggled
+through `setServiceInfo`), Apps Glider may use, People and calls (permissions, routes, nicknames),
+Family lock (`SettingsStore.setSettingsPin`: PBKDF2-SHA256, 120,000 rounds, random salt;
+`PinGate` in front of Settings, open for 5 minutes after the PIN), "Wait longer when I pause"
+(`EXTRA_SPEECH_INPUT_*_SILENCE_LENGTH_MILLIS`), and the "Hey Glider" screen.
 
 ## App module
 
@@ -548,6 +620,9 @@ Power cannot be used, and has **Try it now**.
 | Nobody: `history.json` in app-private storage | the last 30 tasks: steps in words and the log, password text redacted | until cleared or uninstalled |
 | Hugging Face | a download request for a pinned model file | only when the user downloads an on-phone model |
 | Nobody, with the on-phone model | task, screens and answers stay on the phone | always |
+| The model the user chose | names of up to 3 contacts that fit a spoken name | only when several fit |
+| alphacephei.com | a download request for a pinned "Hey Glider" model | only when the user downloads one |
+| Nobody ("Hey Glider") | audio stays in memory 0.1 s at a time; only the name's phrases can be recognized | while it is on |
 | Nobody | anything | when no task runs |
 
 The app asks for consent per host before the first task; `http://` is allowed only to the user's
