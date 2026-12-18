@@ -1,7 +1,7 @@
 # Glider
 
 [![ci](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/actions/workflows/ci.yml/badge.svg)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/WOLFIEEEE/Glider-Skyview-for-Android?label=download)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/WOLFIEEEE/Glider-Skyview-for-Android?label=download&sort=semver)](https://github.com/WOLFIEEEE/Glider-Skyview-for-Android/releases/latest)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Tell your Android phone what to do.** Glider looks at the screen and taps, types and scrolls
